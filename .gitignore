@@ -1,0 +1,51 @@
+# Keep the colab-operator skill tracked while ignoring runtime/cache artifacts.
+!.agents/
+/.agents/**
+!/.agents/skills/
+!/.agents/skills/colab-operator/
+!/.agents/skills/colab-operator/SKILL.md
+
+# Environments & Python
+.venv/
+.venv-*/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Data, outputs, caches, checkpoints, external repos
+/data/
+/outputs/
+/cache/
+/checkpoints/
+/repos/
+/.cache/
+/.colab/
+/.google_drive_info/
+.env
+
+# Large media & binary model/cache extensions anywhere
+*.mp4
+*.avi
+*.mkv
+*.mov
+*.wav
+*.m4a
+*.mp3
+*.flac
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.pt
+*.pth
+*.safetensors
+*.ckpt
+*.model
+*.pckl
+*.pkl
+*.npy
+*.npz
+
+.DS_Store

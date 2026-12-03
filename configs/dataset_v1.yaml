@@ -1,0 +1,73 @@
+seed: 20261203
+fps: 25
+sample_rate: 16000
+canvas_width: 1280
+canvas_height: 720
+
+# Strict speaker-disjoint splits across BAAI/Chinese-LiPS valid (11 speakers total)
+chinese_lips_splits:
+  demo:
+    - clip_id: demo_01
+      speaker_a: "189_24_F_QC"
+      speaker_b: "190_20_M_QC"
+      pair_type: "F+M"
+      eval_turns: 10
+      overlap_turns: 2
+  dev:
+    - clip_id: dev_01
+      speaker_a: "139_27_F_JKYS"
+      speaker_b: "127_21_M_KJ"
+      pair_type: "F+M"
+      eval_turns: 12
+      overlap_turns: 2
+    - clip_id: dev_02
+      speaker_a: "113_25_M_ZX"
+      speaker_b: "168_27_M_DZJZ"
+      pair_type: "M+M"
+      eval_turns: 12
+      overlap_turns: 2
+  test:
+    - clip_id: test_01
+      speaker_a: "060_31_F_ZX"
+      speaker_b: "070_22_M_ZX"
+      pair_type: "F+M"
+      eval_turns: 12
+      overlap_turns: 2
+    - clip_id: test_02
+      speaker_a: "119_28_F_ZX"
+      speaker_b: "155_54_F_ZX"
+      pair_type: "F+F"
+      eval_turns: 12
+      overlap_turns: 2
+    - clip_id: test_03
+      speaker_a: "155_54_F_ZX"
+      speaker_b: "175_27_M_YS"
+      pair_type: "F+M"
+      eval_turns: 12
+      overlap_turns: 2
+
+musan_noise_by_split:
+  demo:
+    - "noise/free-sound/noise-free-sound-0086.wav"
+    - "noise/free-sound/noise-free-sound-0248.wav"
+  dev:
+    - "noise/free-sound/noise-free-sound-0030.wav"
+    - "noise/free-sound/noise-free-sound-0064.wav"
+    - "noise/free-sound/noise-free-sound-0232.wav"
+    - "noise/free-sound/noise-free-sound-0370.wav"
+  test:
+    - "noise/free-sound/noise-free-sound-0234.wav"
+    - "noise/free-sound/noise-free-sound-0430.wav"
+    - "noise/free-sound/noise-free-sound-0489.wav"
+    - "noise/free-sound/noise-free-sound-0841.wav"
+  ext_talkvid:
+    - "noise/free-sound/noise-free-sound-0781.wav"
+    - "noise/free-sound/noise-free-sound-0840.wav"
+
+perturbations:
+  snr_dbs: [10.0, 5.0, 0.0]
+  video_offsets_s: [-1.0, -0.5, -0.3, 0.3, 0.5, 1.0]
+  occlusion_target_speaker: "A"
+  occlusion_num_turns: 2
+  combo_snr_db: 5.0
+  combo_offset_s: 0.5
