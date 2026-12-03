@@ -20,7 +20,7 @@
 ## 数据、标注与干扰设计
 
 1. **双人对话构建规范与视线一致性**：
-   - **`Chinese-LiPS` 受控分屏集**：由 `src/voice_final/dataset_builder.py` 与 `configs/dataset_v1.yaml`（`seed=20261203`）驱动。利用 S3FD 估计正面人脸中心并裁剪 `640×720` 半幅，合成为 `1280×720`、25 fps MP4 与 `16 kHz mono` PCM WAV。开场设 A、B 各一句校准段（`calib_end_s`），评测段包含交替与 1–2 处受控重叠；听众空镜结合最低音频能量与嘴部 ROI 最低像素运动筛选闭口帧做 ping-pong 循环。
+   - **`Chinese-LiPS` 受控分屏集**：由 `src/voice_final/dataset_builder.py` 与 `configs/dataset_v1.yaml`（`seed=20261203`）驱动。利用 S3FD 估计正面人脸中心并裁剪 `640×720` 半幅，合成为 `1280×720`、25 fps MP4 与 `16 kHz mono` PCM WAV。开场设 A、B 各一句校准段（`calib_end_s`），评测段包含交替与 1–2 处受控重叠；听众空镜结合局部 5 帧音频最低能量、局部 3 帧嘴部 ROI 最低运动与句首/句尾先验筛选**单帧静音闭口静止帧**，彻底消除静止时段人工周期嘴动。
    - **`Emotiontalk` 真实互动集**：由 `src/voice_final/emotiontalk_builder.py` 驱动。保留同房间双机位原始实时起止时间（`paragraphs.startTime/endTime`）与真值文本（清理 `[over/]`/`[interrupted]` 标记），按人脸高度缩放匹配头肩比例并将双方眼线高度统一对齐到 `36%` 画幅高度，呈现自然连续的面对面访谈体验。
 2. **数据划分与实测统计**：
    - **第一层 `Chinese-LiPS`（11 位说话人在 `demo`/`dev`/`test` 严格互斥，`Speaker-disjoint=True`）**：
@@ -55,3 +55,4 @@
 | 2026-12-03 | `Chinese-LiPS` `meta_valid.csv` 路径在 `val_extracted/` 下找不到文件 | `val.zip` 内部目录省略了 `<TOPIC>` 一级目录，直接为 `val/<spk>/...` | 在 `src/voice_final/dataset_builder.py` 中增加 `_resolve_chinese_lips_file()` 回退剥离首级目录，1,959 条素材全部正常读取 | 无需重解压或改动原始 CSV |
 | 2026-12-03 | 首次批量生成 `dev_01`（118.8 s, 2,970 帧）干扰视频时进程被 SIGKILL（exit 137） | 整片未压缩 1280×720 BGR 帧缓存叠加副本超过 WSL2 13 GiB 内存上限 | 将 `perturbations.py`、`emotiontalk_builder.py` 与校验脚本改为逐帧流式读写与 `ffmpeg rawvideo` 管道编码，峰值内存降至常数级（< 200 MB） | Stage 03/04 长视频处理沿用流式读取 |
 | 2026-12-03 | `Multimodal.tar` 流式抽取在遇到目录头 `Multimodal/mp4/G00002` 时提前退出导致 0 个 MP4 提取 | `Multimodal.tar` 将全部目录头（`isfile=False`）排在文件体之前 | 在 `fetch_emotiontalk_subset.py` 中限定仅在 `m.isfile()` 时触发跨组停止条件，成功流式提取 63/63 条目标 MP4 | 避免下载 21.3 GB 整包 |
+| 2026-12-04 | 阶段 03 `dev_02` 联调发现 `LR-ASD` 对说话人 B 静默期打分高于说话期（分差 `-1.32`），同步相关性被偏置到 `-0.40 s` | 原 `_make_idle_pingpong(win_frames=15)` 对 `168_27_M_DZJZ` 选中了含张嘴动作的 0.60 s 滑窗做来回循环，静止期形成 ~0.89 Hz 虚假口型震荡 | 将 `_make_idle_pingpong` 改为按局部能量 + 局部嘴动 + 句端先验挑选单帧静音闭口静止帧，重跑 `build_dataset_and_perturbations.py` 与 `verify_perturbations.py` 全量通过（`all_passed: True`），且 `dev_02` 说话人 B `LR-ASD` 动静分差恢复至 `+4.91`（A 为 `+5.53`） | 修复全 Tier 1 划分（含 `test_01..03`）隐含视觉伪影，保持音轨与 `reference.json` 时间戳完全不变 |

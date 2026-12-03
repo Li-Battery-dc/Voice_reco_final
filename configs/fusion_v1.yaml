@@ -1,0 +1,56 @@
+schema_version: '0.1'
+frozen_at: '2026-12-04T02:19:53+08:00'
+frozen_on_split: dev
+dev_clips:
+- dev_01
+- dev_02
+tuning_summary:
+  phase_a_sync_best: &id001
+    window_s: 16.0
+    hop_s: 1.0
+    max_lag_s: 1.4
+    lag_tol_s: 0.16
+    lag_sigma_s: 0.18
+    corr_min: 0.04
+    corr_full: 0.14
+    alpha_sync: 1.0
+    mod_band_hz:
+    - 0.3
+    - 4.0
+    min_active_ratio: 0.15
+    min_valid_ratio: 0.3
+  phase_b_fixed_best:
+    av_mode: relative_softmax
+    av_temp: 1.2
+    w_fixed: 0.55
+    mean_synced_char_acc: 1.0
+    mean_synced_cpcer: 0.228257
+  phase_c_dynamic_best:
+    w_max: 0.7
+    u_base: 0.7
+    boundary_tau_s: 0.4
+    boundary_alpha: 0.0
+    mean_synced_char_acc: 1.0
+    mean_noisy_synced_char_acc: 1.0
+    mean_perturbed_char_acc: 1.0
+    mean_all_cpcer: 0.130326
+    objective: 1.0
+  pure_audio_dev_baseline:
+    mean_synced_char_acc: 0.991527
+    mean_perturbed_char_acc: 1.0
+audio:
+  preferred_track_type: exclusive
+  tie_eps: 0.0001
+  min_score_thresh: 0.0001
+av:
+  mode: relative_softmax
+  temp: 1.2
+  unit_pad_s: 0.02
+fixed:
+  w_fixed: 0.55
+dynamic:
+  w_max: 0.7
+  u_base: 0.7
+  boundary_tau_s: 0.4
+  boundary_alpha: 0.0
+sync: *id001

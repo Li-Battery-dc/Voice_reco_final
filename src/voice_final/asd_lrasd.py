@@ -168,28 +168,27 @@ def _probe_has_video_stream(video_path: str | Path) -> bool:
         return False
 
 
-def run_lrasd(
-    video_path: str | Path | None,
-    audio_path: str | Path | None = None,
+def _score_lrasd_core(
+    tracks: list[dict[str, Any]],
+    crops_dict: dict[str, np.ndarray],
+    audio_src: str | Path,
     *,
-    asd_weight_rel: str = "weight/pretrain_AVA.model",
-    device: str = "cuda:0",
-    facedet_scale: float = 0.25,
-    conf_th: float = 0.9,
-    min_track: int = 10,
-    num_failed_det: int = 10,
-    crop_scale: float = 0.40,
+    num_frames: int,
+    frame_w: int,
+    frame_h: int,
+    lrasd_commit: str,
+    asd_weight_rel: str,
+    device: str,
+    prep_time_s: float = 0.0,
+    sfd_load_time_s: float = 0.0,
+    face_detect_time_s: float = 0.0,
+    sfd_peak_mb: float = 0.0,
 ) -> dict[str, Any]:
-    """Run S3FD + IoU face tracking + LR-ASD on a video file.
-
-    Returns pre-smoothing, unrounded per-frame raw ASD logits (`asd_score`) from
-    `lossAV.forward(out, labels=None)` at 25 fps timestamps (`frame_idx / 25.0`).
-    """
-    lrasd_commit = _get_lrasd_commit()
+    """Run LR-ASD model inference on pre-extracted 112x112 grayscale face track crops."""
+    _, ASD, _ = _ensure_lrasd_imports()
     asd_weight_path = LR_ASD_ROOT / asd_weight_rel
-    sfd_weight_path = LR_ASD_ROOT / "model" / "faceDetector" / "s3fd" / "sfd_face.pth"
 
-    if video_path is None or not Path(video_path).exists() or not _probe_has_video_stream(video_path):
+    if not tracks:
         return {
             "face_asd_frames": [],
             "tracks_summary": [],
@@ -199,18 +198,228 @@ def run_lrasd(
                 "sfd_weight": "model/faceDetector/s3fd/sfd_face.pth",
             },
             "metrics": {
-                "status": "skipped_no_video",
-                "num_frames_25fps": 0,
+                "status": "no_faces_detected",
+                "num_frames_25fps": num_frames,
+                "frame_width": frame_w,
+                "frame_height": frame_h,
                 "num_tracks": 0,
-                "load_time_s": 0.0,
-                "face_detect_time_s": 0.0,
+                "prep_time_s": prep_time_s,
+                "load_time_s": sfd_load_time_s,
+                "face_detect_time_s": face_detect_time_s,
                 "asd_infer_time_s": 0.0,
-                "peak_gpu_mem_mb": 0.0,
+                "peak_gpu_mem_mb": sfd_peak_mb,
                 "peak_rss_mb": get_peak_rss_mb(),
             },
         }
 
-    S3FDNet, ASD, nms_ = _ensure_lrasd_imports()
+    with tempfile.TemporaryDirectory(prefix="lrasd_aud_") as tmpdir:
+        norm_wav = Path(tmpdir) / "audio_16k.wav"
+        t_a0 = time.perf_counter()
+        subprocess.run(
+            ["ffmpeg", "-y", "-i", str(audio_src), "-ac", "1", "-vn", "-acodec", "pcm_s16le", "-ar", "16000", str(norm_wav), "-loglevel", "error"],
+            check=True,
+        )
+        audio_prep_s = round(time.perf_counter() - t_a0, 3)
+        sr, audio_pcm = wavfile.read(str(norm_wav))
+        assert sr == 16000
+        if audio_pcm.ndim > 1:
+            audio_pcm = audio_pcm.mean(axis=1)
+
+    with track_gpu_memory(device) as asd_load_mem:
+        asd_net = ASD()
+        self_state = asd_net.state_dict()
+        loaded_state = torch.load(str(asd_weight_path), map_location=device, weights_only=False)
+        for name, param in loaded_state.items():
+            target_name = name if name in self_state else name.replace("module.", "")
+            if target_name in self_state and self_state[target_name].size() == param.size():
+                self_state[target_name].copy_(param)
+        asd_net.eval()
+
+    face_asd_frames: list[dict[str, Any]] = []
+    tracks_summary: list[dict[str, Any]] = []
+    all_raw_scores: list[float] = []
+    duration_set = [1, 2, 3, 4, 5, 6]
+
+    try:
+        with track_gpu_memory(device) as asd_inf_mem:
+            for tidx, tr in enumerate(tracks):
+                frames_idx = np.asarray(tr["frames"] if "frames" in tr else tr["frame"], dtype=int)
+                bboxes = np.asarray(tr["bboxes"] if "bboxes" in tr else tr["bbox"], dtype=float)
+                face_id = tr.get("face_id", f"face_{tidx:02d}")
+                crop_key = tr.get("crop_key", f"track_{tidx:02d}")
+                if crop_key not in crops_dict:
+                    continue
+                video_feat_arr = crops_dict[crop_key].astype(np.float32)
+
+                # Slice audio corresponding to track's frame interval
+                a_start = max(0, int(round((int(frames_idx[0]) / 25.0) * 16000)))
+                a_end = min(len(audio_pcm), int(round(((int(frames_idx[-1]) + 1) / 25.0) * 16000)))
+                audio_seg = audio_pcm[a_start:a_end]
+                audio_feat_arr = python_speech_features.mfcc(audio_seg, 16000, numcep=13, winlen=0.025, winstep=0.010)
+
+                # Fix Columbia_test.py line 211 bug: divide videoFeature frames by 25.0 to get seconds!
+                length_s = min(
+                    (audio_feat_arr.shape[0] - (audio_feat_arr.shape[0] % 4)) / 100.0,
+                    video_feat_arr.shape[0] / 25.0,
+                )
+                n_v = int(round(length_s * 25))
+                n_a = int(round(length_s * 100))
+                if n_v == 0 or n_a == 0:
+                    continue
+                audio_in = audio_feat_arr[:n_a, :]
+                video_in = video_feat_arr[:n_v, :, :]
+
+                per_dur_scores = []
+                with torch.no_grad():
+                    for dur in duration_set:
+                        batch_cnt = int(math.ceil(length_s / dur))
+                        scores_list: list[float] = []
+                        for bi in range(batch_cnt):
+                            a_sl = audio_in[bi * dur * 100 : (bi + 1) * dur * 100, :]
+                            v_sl = video_in[bi * dur * 25 : (bi + 1) * dur * 25, :, :]
+                            if len(a_sl) < 4 or len(v_sl) == 0:
+                                continue
+                            chunk_v = min(len(v_sl), len(a_sl) // 4)
+                            a_sl = a_sl[: chunk_v * 4, :]
+                            v_sl = v_sl[:chunk_v, :, :]
+                            inp_a = torch.as_tensor(a_sl, dtype=torch.float32, device=device).unsqueeze(0)
+                            inp_v = torch.as_tensor(v_sl, dtype=torch.float32, device=device).unsqueeze(0)
+                            emb_a = asd_net.model.forward_audio_frontend(inp_a)
+                            emb_v = asd_net.model.forward_visual_frontend(inp_v)
+                            out = asd_net.model.forward_audio_visual_backend(emb_a, emb_v)
+                            sc = asd_net.lossAV.forward(out, labels=None)
+                            scores_list.extend(np.atleast_1d(sc).tolist())
+                        if len(scores_list) == n_v:
+                            per_dur_scores.append(scores_list)
+
+                if not per_dur_scores:
+                    continue
+                raw_scores = np.mean(np.asarray(per_dur_scores, dtype=np.float64), axis=0)
+                med_cx = float(tr.get("median_cx_px", float(np.median((bboxes[:, 0] + bboxes[:, 2]) * 0.5))))
+
+                tracks_summary.append(
+                    {
+                        "face_id": face_id,
+                        "track_id": int(tr.get("track_id", tidx)),
+                        "start_frame": int(frames_idx[0]),
+                        "end_frame": int(frames_idx[-1]) + 1,
+                        "start_s": round(int(frames_idx[0]) / 25.0, 3),
+                        "end_s": round((int(frames_idx[-1]) + 1) / 25.0, 3),
+                        "scored_frames": len(raw_scores),
+                        "median_cx_px": round(med_cx, 1),
+                        "median_cx_norm": round(med_cx / max(1, frame_w), 4),
+                        "score_min": round(float(np.min(raw_scores)), 4),
+                        "score_max": round(float(np.max(raw_scores)), 4),
+                        "score_mean": round(float(np.mean(raw_scores)), 4),
+                    }
+                )
+
+                for local_k in range(len(raw_scores)):
+                    fidx = int(frames_idx[local_k])
+                    sc_val = float(raw_scores[local_k])
+                    all_raw_scores.append(sc_val)
+                    face_asd_frames.append(
+                        {
+                            "face_id": face_id,
+                            "track_id": int(tr.get("track_id", tidx)),
+                            "frame_idx": fidx,
+                            "timestamp_s": round(fidx / 25.0, 4),
+                            "bbox": [round(float(v), 1) for v in bboxes[local_k]],
+                            "asd_score": round(sc_val, 4),
+                            "visible": True,
+                        }
+                    )
+    finally:
+        del asd_net
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
+    score_stats = (
+        {
+            "min": round(float(np.min(all_raw_scores)), 4),
+            "p10": round(float(np.percentile(all_raw_scores, 10)), 4),
+            "median": round(float(np.median(all_raw_scores)), 4),
+            "p90": round(float(np.percentile(all_raw_scores, 90)), 4),
+            "max": round(float(np.max(all_raw_scores)), 4),
+        }
+        if all_raw_scores
+        else {}
+    )
+
+    return {
+        "face_asd_frames": face_asd_frames,
+        "tracks_summary": tracks_summary,
+        "model_versions": {
+            "lrasd_commit": lrasd_commit,
+            "asd_weight": asd_weight_rel,
+            "sfd_weight": "model/faceDetector/s3fd/sfd_face.pth",
+        },
+        "metrics": {
+            "status": "ok",
+            "num_frames_25fps": num_frames,
+            "frame_width": frame_w,
+            "frame_height": frame_h,
+            "num_tracks": len(tracks_summary),
+            "total_face_frames": len(face_asd_frames),
+            "score_type": "raw_logit_class1_pre_smoothing",
+            "score_stats": score_stats,
+            "prep_time_s": round(prep_time_s + audio_prep_s, 3),
+            "load_time_s": round(sfd_load_time_s + asd_load_mem["elapsed_s"], 3),
+            "face_detect_time_s": face_detect_time_s,
+            "asd_infer_time_s": asd_inf_mem["elapsed_s"],
+            "peak_gpu_mem_mb": max(sfd_peak_mb, asd_load_mem["peak_mb"], asd_inf_mem["peak_mb"]),
+            "peak_rss_mb": get_peak_rss_mb(),
+        },
+    }
+
+
+def _detect_tracks_and_crops(
+    video_path: str | Path | None,
+    *,
+    extract_crops: bool = True,
+    crops_npz_path: str | Path | None = None,
+    device: str = "cuda:0",
+    facedet_scale: float = 0.25,
+    conf_th: float = 0.9,
+    min_track: int = 10,
+    num_failed_det: int = 10,
+    crop_scale: float = 0.40,
+) -> tuple[dict[str, Any], dict[str, np.ndarray]]:
+    """Run S3FD detection, scene-aware IoU tracking, and optionally extract 112x112 face crops."""
+    lrasd_commit = _get_lrasd_commit()
+    sfd_weight_path = LR_ASD_ROOT / "model" / "faceDetector" / "s3fd" / "sfd_face.pth"
+
+    if video_path is None or not Path(video_path).exists() or not _probe_has_video_stream(video_path):
+        if crops_npz_path is not None:
+            Path(crops_npz_path).parent.mkdir(parents=True, exist_ok=True)
+            np.savez_compressed(str(crops_npz_path))
+        return (
+            {
+                "tracks": [],
+                "num_frames_25fps": 0,
+                "frame_width": 0,
+                "frame_height": 0,
+                "crops_npz_path": str(crops_npz_path) if crops_npz_path is not None else None,
+                "model_versions": {
+                    "lrasd_commit": lrasd_commit,
+                    "sfd_weight": "model/faceDetector/s3fd/sfd_face.pth",
+                },
+                "metrics": {
+                    "status": "skipped_no_video",
+                    "num_frames_25fps": 0,
+                    "num_tracks": 0,
+                    "prep_time_s": 0.0,
+                    "load_time_s": 0.0,
+                    "face_detect_time_s": 0.0,
+                    "peak_gpu_mem_mb": 0.0,
+                    "peak_rss_mb": get_peak_rss_mb(),
+                },
+            },
+            {},
+        )
+
+    S3FDNet, _, nms_ = _ensure_lrasd_imports()
     from scenedetect.detectors import ContentDetector
     from scenedetect.scene_manager import SceneManager
     from scenedetect.stats_manager import StatsManager
@@ -221,10 +430,8 @@ def run_lrasd(
         norm_video = tmp / "video_25fps.avi"
         frames_dir = tmp / "frames"
         frames_dir.mkdir(parents=True, exist_ok=True)
-        norm_wav = tmp / "audio_16k.wav"
 
         t_prep0 = time.perf_counter()
-        # Normalize video to exact 25 fps and extract frames
         subprocess.run(
             ["ffmpeg", "-y", "-i", str(video_path), "-qscale:v", "2", "-r", "25", "-an", str(norm_video), "-loglevel", "error"],
             check=True,
@@ -233,27 +440,30 @@ def run_lrasd(
             ["ffmpeg", "-y", "-i", str(norm_video), "-qscale:v", "2", "-f", "image2", str(frames_dir / "%06d.jpg"), "-loglevel", "error"],
             check=True,
         )
-        audio_src = str(audio_path) if audio_path is not None else str(video_path)
-        subprocess.run(
-            ["ffmpeg", "-y", "-i", audio_src, "-ac", "1", "-vn", "-acodec", "pcm_s16le", "-ar", "16000", str(norm_wav), "-loglevel", "error"],
-            check=True,
-        )
         prep_time_s = round(time.perf_counter() - t_prep0, 3)
 
         flist = sorted(frames_dir.glob("*.jpg"))
         num_frames = len(flist)
         if num_frames == 0:
-            return {
-                "face_asd_frames": [],
-                "tracks_summary": [],
-                "model_versions": {"lrasd_commit": lrasd_commit, "asd_weight": asd_weight_rel},
-                "metrics": {"status": "empty_frames", "num_frames_25fps": 0, "num_tracks": 0},
-            }
+            if crops_npz_path is not None:
+                Path(crops_npz_path).parent.mkdir(parents=True, exist_ok=True)
+                np.savez_compressed(str(crops_npz_path))
+            return (
+                {
+                    "tracks": [],
+                    "num_frames_25fps": 0,
+                    "frame_width": 0,
+                    "frame_height": 0,
+                    "crops_npz_path": str(crops_npz_path) if crops_npz_path is not None else None,
+                    "model_versions": {"lrasd_commit": lrasd_commit, "sfd_weight": "model/faceDetector/s3fd/sfd_face.pth"},
+                    "metrics": {"status": "empty_frames", "num_frames_25fps": 0, "num_tracks": 0},
+                },
+                {},
+            )
 
         sample_img = cv2.imread(str(flist[0]))
         frame_h, frame_w = sample_img.shape[:2]
 
-        # Scene detection
         vm = VideoManager([str(norm_video)])
         sm = SceneManager(StatsManager())
         sm.add_detector(ContentDetector())
@@ -266,7 +476,6 @@ def run_lrasd(
             scene_list = [(vm.get_base_timecode(), vm.get_current_timecode())]
         vm.release()
 
-        # Load S3FD
         with track_gpu_memory(device) as sfd_load_mem:
             s3fd_net = S3FDNet(device=device).to(device)
             sfd_state = torch.load(str(sfd_weight_path), map_location=device, weights_only=False)
@@ -300,26 +509,25 @@ def run_lrasd(
                     bboxes = bboxes[keep]
             return bboxes
 
-        # Face detection across all frames
         dets: list[list[dict[str, Any]]] = []
-        with warnings.catch_warnings():
-            warnings.filterwarnings("ignore", message="An output with one or more elements was resized.*")
-            with track_gpu_memory(device) as sfd_inf_mem:
-                for fidx, fp in enumerate(flist):
-                    img = cv2.imread(str(fp))
-                    img_rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
-                    boxes = detect_faces(img_rgb)
-                    frame_dets = []
-                    for b in boxes:
-                        frame_dets.append({"frame": fidx, "bbox": b[:4].tolist(), "conf": float(b[4])})
-                    dets.append(frame_dets)
+        try:
+            with warnings.catch_warnings():
+                warnings.filterwarnings("ignore", message="An output with one or more elements was resized.*")
+                with track_gpu_memory(device) as sfd_inf_mem:
+                    for fidx, fp in enumerate(flist):
+                        img = cv2.imread(str(fp))
+                        img_rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+                        boxes = detect_faces(img_rgb)
+                        frame_dets = []
+                        for b in boxes:
+                            frame_dets.append({"frame": fidx, "bbox": b[:4].tolist(), "conf": float(b[4])})
+                        dets.append(frame_dets)
+        finally:
+            del s3fd_net
+            gc.collect()
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
 
-        del s3fd_net
-        gc.collect()
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
-
-        # Face tracking per scene
         tracks: list[dict[str, Any]] = []
         for start_tc, end_tc in scene_list:
             f0 = start_tc.frame_num
@@ -334,76 +542,40 @@ def run_lrasd(
                     )
                 )
 
-        if not tracks:
-            return {
-                "face_asd_frames": [],
-                "tracks_summary": [],
-                "model_versions": {
-                    "lrasd_commit": lrasd_commit,
-                    "asd_weight": asd_weight_rel,
-                    "sfd_weight": "model/faceDetector/s3fd/sfd_face.pth",
-                },
-                "metrics": {
-                    "status": "no_faces_detected",
-                    "num_frames_25fps": num_frames,
-                    "frame_width": frame_w,
-                    "frame_height": frame_h,
-                    "num_tracks": 0,
-                    "prep_time_s": prep_time_s,
-                    "load_time_s": sfd_load_mem["elapsed_s"],
-                    "face_detect_time_s": sfd_inf_mem["elapsed_s"],
-                    "asd_infer_time_s": 0.0,
-                    "peak_gpu_mem_mb": max(sfd_load_mem["peak_mb"], sfd_inf_mem["peak_mb"]),
-                    "peak_rss_mb": get_peak_rss_mb(),
-                },
-            }
-
-        # Load ASD model
-        with track_gpu_memory(device) as asd_load_mem:
-            asd_net = ASD()
-            self_state = asd_net.state_dict()
-            loaded_state = torch.load(str(asd_weight_path), map_location=device, weights_only=False)
-            for name, param in loaded_state.items():
-                target_name = name if name in self_state else name.replace("module.", "")
-                if target_name in self_state and self_state[target_name].size() == param.size():
-                    self_state[target_name].copy_(param)
-            asd_net.eval()
-
-        sr, audio_pcm = wavfile.read(str(norm_wav))
-        assert sr == 16000
-        if audio_pcm.ndim > 1:
-            audio_pcm = audio_pcm.mean(axis=1)
-
-        # Sort tracks deterministically left-to-right by median x center
         def _median_cx(tr: dict[str, Any]) -> float:
             bb = tr["bbox"]
             return float(np.median((bb[:, 0] + bb[:, 2]) * 0.5))
 
         tracks.sort(key=_median_cx)
 
-        # Evaluate ASD per track directly in memory
-        face_asd_frames: list[dict[str, Any]] = []
-        tracks_summary: list[dict[str, Any]] = []
-        all_raw_scores: list[float] = []
-        duration_set = [1, 2, 3, 4, 5, 6]
+        crops_dict: dict[str, np.ndarray] = {}
+        track_entries: list[dict[str, Any]] = []
 
-        with track_gpu_memory(device) as asd_inf_mem:
+        if tracks and (extract_crops or crops_npz_path is not None):
+            # Precompute smoothed crop geometry and batch frame reads once per frame.
+            smooth_geom: list[tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = []
+            frame_jobs: dict[int, list[tuple[int, int]]] = {}
             for tidx, tr in enumerate(tracks):
                 frames_idx = tr["frame"]
                 bboxes = tr["bbox"]
-                # Smooth crop params matching Columbia_test.py
+                crop_key = f"track_{tidx:02d}"
+                crops_dict[crop_key] = np.empty((len(frames_idx), 112, 112), dtype=np.uint8)
                 s_arr = np.maximum(bboxes[:, 3] - bboxes[:, 1], bboxes[:, 2] - bboxes[:, 0]) * 0.5
                 y_arr = (bboxes[:, 1] + bboxes[:, 3]) * 0.5
                 x_arr = (bboxes[:, 0] + bboxes[:, 2]) * 0.5
                 s_smooth = signal.medfilt(s_arr, kernel_size=13)
                 x_smooth = signal.medfilt(x_arr, kernel_size=13)
                 y_smooth = signal.medfilt(y_arr, kernel_size=13)
-
-                video_feats = []
+                smooth_geom.append((frames_idx, s_smooth, x_smooth, y_smooth))
                 for k, fidx in enumerate(frames_idx):
+                    frame_jobs.setdefault(int(fidx), []).append((tidx, k))
+
+            for fidx in sorted(frame_jobs.keys()):
+                img = cv2.imread(str(flist[fidx]))
+                for tidx, k in frame_jobs[fidx]:
+                    _, s_smooth, x_smooth, y_smooth = smooth_geom[tidx]
                     bs = float(s_smooth[k])
                     bsi = int(bs * (1.0 + 2.0 * crop_scale))
-                    img = cv2.imread(str(flist[int(fidx)]))
                     padded = np.pad(img, ((bsi, bsi), (bsi, bsi), (0, 0)), mode="constant", constant_values=(110, 110))
                     my = y_smooth[k] + bsi
                     mx = x_smooth[k] + bsi
@@ -415,136 +587,191 @@ def run_lrasd(
                     x1 = min(padded.shape[1], max(x0 + 1, x1))
                     crop = cv2.resize(padded[y0:y1, x0:x1], (224, 224))
                     gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
-                    # Center 112x112 crop matching Columbia_test.py line 206
-                    video_feats.append(gray[56:168, 56:168])
+                    crops_dict[f"track_{tidx:02d}"][k] = gray[56:168, 56:168]
 
-                video_feat_arr = np.asarray(video_feats, dtype=np.float32)
+        if crops_npz_path is not None:
+            Path(crops_npz_path).parent.mkdir(parents=True, exist_ok=True)
+            np.savez_compressed(str(crops_npz_path), **crops_dict)
 
-                # Slice audio corresponding to track's frame interval
-                a_start = max(0, int(round((int(frames_idx[0]) / 25.0) * 16000)))
-                a_end = min(len(audio_pcm), int(round(((int(frames_idx[-1]) + 1) / 25.0) * 16000)))
-                audio_seg = audio_pcm[a_start:a_end]
-                audio_feat_arr = python_speech_features.mfcc(audio_seg, 16000, numcep=13, winlen=0.025, winstep=0.010)
+        for tidx, tr in enumerate(tracks):
+            frames_idx = tr["frame"]
+            bboxes = tr["bbox"]
+            med_cx = _median_cx(tr)
+            track_entries.append(
+                {
+                    "face_id": f"face_{tidx:02d}",
+                    "track_id": tidx,
+                    "crop_key": f"track_{tidx:02d}",
+                    "start_frame": int(frames_idx[0]),
+                    "end_frame": int(frames_idx[-1]) + 1,
+                    "start_s": round(int(frames_idx[0]) / 25.0, 3),
+                    "end_s": round((int(frames_idx[-1]) + 1) / 25.0, 3),
+                    "median_cx_px": round(med_cx, 1),
+                    "median_cx_norm": round(med_cx / max(1, frame_w), 4),
+                    "frames": [int(v) for v in frames_idx],
+                    "bboxes": [[round(float(x), 1) for x in bb] for bb in bboxes],
+                }
+            )
 
-                # Fix Columbia_test.py line 211 bug: divide videoFeature frames by 25.0 to get seconds!
-                length_s = min(
-                    (audio_feat_arr.shape[0] - (audio_feat_arr.shape[0] % 4)) / 100.0,
-                    video_feat_arr.shape[0] / 25.0,
-                )
-                n_v = int(round(length_s * 25))
-                n_a = int(round(length_s * 100))
-                if n_v == 0 or n_a == 0:
-                    continue
-                audio_in = audio_feat_arr[:n_a, :]
-                video_in = video_feat_arr[:n_v, :, :]
-
-                per_dur_scores = []
-                with torch.no_grad():
-                    for dur in duration_set:
-                        batch_cnt = int(math.ceil(length_s / dur))
-                        scores_list: list[float] = []
-                        for bi in range(batch_cnt):
-                            a_sl = audio_in[bi * dur * 100 : (bi + 1) * dur * 100, :]
-                            v_sl = video_in[bi * dur * 25 : (bi + 1) * dur * 25, :, :]
-                            if len(a_sl) < 4 or len(v_sl) == 0:
-                                continue
-                            # Ensure exact 4:1 audio-to-video frame ratio per chunk
-                            chunk_v = min(len(v_sl), len(a_sl) // 4)
-                            a_sl = a_sl[: chunk_v * 4, :]
-                            v_sl = v_sl[:chunk_v, :, :]
-                            inp_a = torch.as_tensor(a_sl, dtype=torch.float32, device=device).unsqueeze(0)
-                            inp_v = torch.as_tensor(v_sl, dtype=torch.float32, device=device).unsqueeze(0)
-                            emb_a = asd_net.model.forward_audio_frontend(inp_a)
-                            emb_v = asd_net.model.forward_visual_frontend(inp_v)
-                            out = asd_net.model.forward_audio_visual_backend(emb_a, emb_v)
-                            sc = asd_net.lossAV.forward(out, labels=None)
-                            scores_list.extend(np.atleast_1d(sc).tolist())
-                        if len(scores_list) == n_v:
-                            per_dur_scores.append(scores_list)
-
-                if not per_dur_scores:
-                    continue
-                raw_scores = np.mean(np.asarray(per_dur_scores, dtype=np.float64), axis=0)
-                face_id = f"face_{tidx:02d}"
-                med_cx = _median_cx(tr)
-
-                tracks_summary.append(
-                    {
-                        "face_id": face_id,
-                        "track_id": tidx,
-                        "start_frame": int(frames_idx[0]),
-                        "end_frame": int(frames_idx[-1]) + 1,
-                        "start_s": round(int(frames_idx[0]) / 25.0, 3),
-                        "end_s": round((int(frames_idx[-1]) + 1) / 25.0, 3),
-                        "scored_frames": len(raw_scores),
-                        "median_cx_px": round(med_cx, 1),
-                        "median_cx_norm": round(med_cx / max(1, frame_w), 4),
-                        "score_min": round(float(np.min(raw_scores)), 4),
-                        "score_max": round(float(np.max(raw_scores)), 4),
-                        "score_mean": round(float(np.mean(raw_scores)), 4),
-                    }
-                )
-
-                for local_k in range(len(raw_scores)):
-                    fidx = int(frames_idx[local_k])
-                    sc_val = float(raw_scores[local_k])
-                    all_raw_scores.append(sc_val)
-                    face_asd_frames.append(
-                        {
-                            "face_id": face_id,
-                            "track_id": tidx,
-                            "frame_idx": fidx,
-                            "timestamp_s": round(fidx / 25.0, 4),
-                            "bbox": [round(float(v), 1) for v in bboxes[local_k]],
-                            "asd_score": round(sc_val, 4),
-                            "visible": True,
-                        }
-                    )
-
-        del asd_net
-        gc.collect()
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
-
-        score_stats = (
-            {
-                "min": round(float(np.min(all_raw_scores)), 4),
-                "p10": round(float(np.percentile(all_raw_scores, 10)), 4),
-                "median": round(float(np.median(all_raw_scores)), 4),
-                "p90": round(float(np.percentile(all_raw_scores, 90)), 4),
-                "max": round(float(np.max(all_raw_scores)), 4),
-            }
-            if all_raw_scores
-            else {}
-        )
-
-        return {
-            "face_asd_frames": face_asd_frames,
-            "tracks_summary": tracks_summary,
+        status = "ok" if track_entries else "no_faces_detected"
+        tracks_result = {
+            "tracks": track_entries,
+            "num_frames_25fps": num_frames,
+            "frame_width": frame_w,
+            "frame_height": frame_h,
+            "crops_npz_path": str(crops_npz_path) if crops_npz_path is not None else None,
             "model_versions": {
                 "lrasd_commit": lrasd_commit,
-                "asd_weight": asd_weight_rel,
                 "sfd_weight": "model/faceDetector/s3fd/sfd_face.pth",
             },
             "metrics": {
-                "status": "ok",
+                "status": status,
                 "num_frames_25fps": num_frames,
                 "frame_width": frame_w,
                 "frame_height": frame_h,
-                "num_tracks": len(tracks_summary),
-                "total_face_frames": len(face_asd_frames),
-                "score_type": "raw_logit_class1_pre_smoothing",
-                "score_stats": score_stats,
+                "num_tracks": len(track_entries),
                 "prep_time_s": prep_time_s,
-                "load_time_s": round(sfd_load_mem["elapsed_s"] + asd_load_mem["elapsed_s"], 3),
+                "load_time_s": sfd_load_mem["elapsed_s"],
                 "face_detect_time_s": sfd_inf_mem["elapsed_s"],
-                "asd_infer_time_s": asd_inf_mem["elapsed_s"],
-                "peak_gpu_mem_mb": max(
-                    sfd_load_mem["peak_mb"],
-                    sfd_inf_mem["peak_mb"],
-                    asd_load_mem["peak_mb"],
-                    asd_inf_mem["peak_mb"],
-                ),
+                "peak_gpu_mem_mb": max(sfd_load_mem["peak_mb"], sfd_inf_mem["peak_mb"]),
                 "peak_rss_mb": get_peak_rss_mb(),
             },
         }
+        return tracks_result, crops_dict
+
+
+def detect_video_face_tracks(
+    video_path: str | Path | None,
+    *,
+    crops_npz_path: str | Path | None = None,
+    device: str = "cuda:0",
+    facedet_scale: float = 0.25,
+    conf_th: float = 0.9,
+    min_track: int = 10,
+    num_failed_det: int = 10,
+    crop_scale: float = 0.40,
+) -> dict[str, Any]:
+    """Detect and track faces once per video, optionally caching 112x112 grayscale crops to NPZ."""
+    tracks_result, _ = _detect_tracks_and_crops(
+        video_path,
+        extract_crops=crops_npz_path is not None,
+        crops_npz_path=crops_npz_path,
+        device=device,
+        facedet_scale=facedet_scale,
+        conf_th=conf_th,
+        min_track=min_track,
+        num_failed_det=num_failed_det,
+        crop_scale=crop_scale,
+    )
+    return tracks_result
+
+
+def score_lrasd_from_tracks(
+    tracks_result: dict[str, Any],
+    audio_path: str | Path,
+    *,
+    crops_npz_path: str | Path | None = None,
+    crops_dict: dict[str, np.ndarray] | None = None,
+    asd_weight_rel: str = "weight/pretrain_AVA.model",
+    device: str = "cuda:0",
+) -> dict[str, Any]:
+    """Score LR-ASD on cached face track crops paired with an arbitrary audio track."""
+    tracks = tracks_result.get("tracks", [])
+    m = tracks_result.get("metrics", {})
+    mv = tracks_result.get("model_versions", {})
+    lrasd_commit = str(mv.get("lrasd_commit") or _get_lrasd_commit())
+
+    loaded_crops: dict[str, np.ndarray]
+    if crops_dict is not None:
+        loaded_crops = crops_dict
+    else:
+        npz_path = crops_npz_path or tracks_result.get("crops_npz_path")
+        if not tracks:
+            loaded_crops = {}
+        elif npz_path is None or not Path(npz_path).exists():
+            raise FileNotFoundError(f"Missing face crop cache NPZ: {npz_path}")
+        else:
+            with np.load(str(npz_path)) as data:
+                loaded_crops = {k: data[k] for k in data.files}
+
+    return _score_lrasd_core(
+        tracks,
+        loaded_crops,
+        audio_path,
+        num_frames=int(tracks_result.get("num_frames_25fps", 0)),
+        frame_w=int(tracks_result.get("frame_width", 0)),
+        frame_h=int(tracks_result.get("frame_height", 0)),
+        lrasd_commit=lrasd_commit,
+        asd_weight_rel=asd_weight_rel,
+        device=device,
+        prep_time_s=0.0,
+        sfd_load_time_s=float(m.get("load_time_s", 0.0)),
+        face_detect_time_s=float(m.get("face_detect_time_s", 0.0)),
+        sfd_peak_mb=float(m.get("peak_gpu_mem_mb", 0.0)),
+    )
+
+
+def run_lrasd(
+    video_path: str | Path | None,
+    audio_path: str | Path | None = None,
+    *,
+    asd_weight_rel: str = "weight/pretrain_AVA.model",
+    device: str = "cuda:0",
+    facedet_scale: float = 0.25,
+    conf_th: float = 0.9,
+    min_track: int = 10,
+    num_failed_det: int = 10,
+    crop_scale: float = 0.40,
+) -> dict[str, Any]:
+    """Run S3FD + IoU face tracking + LR-ASD on a video file.
+
+    Returns pre-smoothing, unrounded per-frame raw ASD logits (`asd_score`) from
+    `lossAV.forward(out, labels=None)` at 25 fps timestamps (`frame_idx / 25.0`).
+    """
+    tracks_result, crops_dict = _detect_tracks_and_crops(
+        video_path,
+        extract_crops=True,
+        crops_npz_path=None,
+        device=device,
+        facedet_scale=facedet_scale,
+        conf_th=conf_th,
+        min_track=min_track,
+        num_failed_det=num_failed_det,
+        crop_scale=crop_scale,
+    )
+    m = tracks_result.get("metrics", {})
+    if m.get("status") in {"skipped_no_video", "empty_frames"}:
+        return {
+            "face_asd_frames": [],
+            "tracks_summary": [],
+            "model_versions": {
+                **tracks_result.get("model_versions", {}),
+                "asd_weight": asd_weight_rel,
+            },
+            "metrics": {**m, "asd_infer_time_s": 0.0},
+        }
+
+    audio_src = audio_path if audio_path is not None else video_path
+    assert audio_src is not None
+    res = _score_lrasd_core(
+        tracks_result["tracks"],
+        crops_dict,
+        audio_src,
+        num_frames=int(tracks_result["num_frames_25fps"]),
+        frame_w=int(tracks_result["frame_width"]),
+        frame_h=int(tracks_result["frame_height"]),
+        lrasd_commit=str(tracks_result["model_versions"]["lrasd_commit"]),
+        asd_weight_rel=asd_weight_rel,
+        device=device,
+        prep_time_s=float(m.get("prep_time_s", 0.0)),
+        sfd_load_time_s=float(m.get("load_time_s", 0.0)),
+        face_detect_time_s=float(m.get("face_detect_time_s", 0.0)),
+        sfd_peak_mb=float(m.get("peak_gpu_mem_mb", 0.0)),
+    )
+    if res["metrics"].get("status") == "no_faces_detected":
+        res["model_versions"] = {
+            "lrasd_commit": tracks_result["model_versions"]["lrasd_commit"],
+            "asd_weight": asd_weight_rel,
+            "sfd_weight": "model/faceDetector/s3fd/sfd_face.pth",
+        }
+    return res

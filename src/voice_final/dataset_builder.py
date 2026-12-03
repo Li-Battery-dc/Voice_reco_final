@@ -162,49 +162,52 @@ def _make_idle_pingpong(
     sr: int = 16000,
     win_frames: int = 15,
 ) -> list[np.ndarray]:
-    """Select the window with lowest combined audio energy & mouth-region motion, then ping-pong loop."""
+    """Select the single most stationary, silent, closed-mouth frame across utterance pool."""
+    del win_frames
     samples_per_frame = sr // fps
-    win_samples = win_frames * samples_per_frame
-    best_seg: list[np.ndarray] | None = None
+    best_frame: np.ndarray | None = None
     best_score = float("inf")
 
     for frames, audio in utterance_pool:
-        if len(frames) < win_frames:
+        n_f = len(frames)
+        if n_f == 0:
             continue
         h, w = frames[0].shape[:2]
-        # Compute per-frame lower-center face motion (mouth/chin ROI)
         roi_y0, roi_y1 = int(h * 0.42), int(h * 0.85)
         roi_x0, roi_x1 = int(w * 0.25), int(w * 0.75)
-        motion = np.zeros(len(frames), dtype=np.float64)
-        for fi in range(1, len(frames)):
+
+        motion = np.zeros(n_f, dtype=np.float64)
+        for fi in range(1, n_f):
             diff = cv2.absdiff(
                 frames[fi][roi_y0:roi_y1, roi_x0:roi_x1],
                 frames[fi - 1][roi_y0:roi_y1, roi_x0:roi_x1],
             )
             motion[fi] = float(np.mean(diff))
+        if n_f > 1:
+            motion[0] = motion[1]
         motion_norm = motion / (float(np.max(motion)) + 1e-6)
 
         frame_e = np.array(
-            [float(np.mean(audio[f0 * samples_per_frame : (f0 + 1) * samples_per_frame] ** 2)) for f0 in range(len(frames))],
+            [
+                float(np.mean(audio[f0 * samples_per_frame : (f0 + 1) * samples_per_frame] ** 2))
+                for f0 in range(n_f)
+            ],
             dtype=np.float64,
         )
         e_norm = frame_e / (float(np.max(frame_e)) + 1e-12)
 
-        for f0 in range(0, len(frames) - win_frames + 1):
-            s0 = f0 * samples_per_frame
-            win_e = float(np.mean(e_norm[f0 : f0 + win_frames]))
-            win_m = float(np.mean(motion_norm[f0 : f0 + win_frames]))
-            # Strongly penalize windows with high speech energy OR active lip motion
-            score = win_e + 0.5 * win_m
+        for fi in range(n_f):
+            e_loc = float(np.mean(e_norm[max(0, fi - 2) : min(n_f, fi + 3)]))
+            m_loc = float(np.mean(motion_norm[max(0, fi - 1) : min(n_f, fi + 2)]))
+            edge_bonus = -0.10 if (fi < 8 or fi >= n_f - 8) else 0.0
+            score = 1.0 * e_loc + 0.6 * m_loc + edge_bonus
             if score < best_score:
                 best_score = score
-                best_seg = frames[f0 : f0 + win_frames]
+                best_frame = frames[fi].copy()
 
-    if best_seg is None:
-        best_seg = utterance_pool[0][0][: min(win_frames, len(utterance_pool[0][0]))]
-    if len(best_seg) < 3:
-        return best_seg
-    return best_seg + best_seg[-2:0:-1]
+    if best_frame is None:
+        best_frame = utterance_pool[0][0][0].copy()
+    return [best_frame]
 
 
 def _compose_two_speaker_clip(
