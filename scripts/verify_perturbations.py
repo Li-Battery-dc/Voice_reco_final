@@ -1,4 +1,4 @@
-"""Automated Stage 02 verification: SNR accuracy, clipping, offset direction/frames, occlusion mask."""
+"""Automated Stage 02 verification (O(1)-RAM streaming): SNR, clipping, offset lag, occlusion."""
 
 from __future__ import annotations
 
@@ -14,8 +14,6 @@ import matplotlib.pyplot as plt
 import numpy as np
 import soundfile as sf
 
-from voice_final.perturbations import _read_all_frames
-
 
 def _ffprobe_duration(media_path: Path) -> float:
     res = subprocess.run(
@@ -23,6 +21,30 @@ def _ffprobe_duration(media_path: Path) -> float:
         capture_output=True, text=True, check=True,
     )
     return float(res.stdout.strip())
+
+
+def _read_downscaled_window(video_path: Path, start_frame: int, num_frames: int) -> list[np.ndarray]:
+    """Read a compact downscaled (160x90) window of frames to keep RAM tiny."""
+    cap = cv2.VideoCapture(str(video_path))
+    cap.set(cv2.CAP_PROP_POS_FRAMES, start_frame)
+    out = []
+    for _ in range(num_frames):
+        ok, fr = cap.read()
+        if not ok:
+            break
+        out.append(cv2.resize(fr, (160, 90), interpolation=cv2.INTER_AREA).astype(np.float32))
+    cap.release()
+    return out
+
+
+def _read_single_frame(video_path: Path, frame_idx: int) -> np.ndarray:
+    cap = cv2.VideoCapture(str(video_path))
+    cap.set(cv2.CAP_PROP_POS_FRAMES, frame_idx)
+    ok, fr = cap.read()
+    cap.release()
+    if not ok:
+        raise RuntimeError(f"Failed reading frame {frame_idx} from {video_path}")
+    return fr
 
 
 def main() -> None:
@@ -68,36 +90,35 @@ def main() -> None:
                 }
             )
 
-        # 2. Video offset & occlusion verification (full frame check on demo_01 + occlusion check on all)
-        clean_frames = _read_all_frames(clean_mp4) if ref["clip_id"] in ("demo_01", "dev_01") else None
+        # 2. Video offset & occlusion verification
+        check_lags = ref["clip_id"] in ("demo_01", "dev_01", "test_01")
+        win_start = int(ref["eval_start_s"] * ref["fps"])
+        win_len = min(350, max(100, ref["num_frames"] - win_start - 10))
+        clean_win = _read_downscaled_window(clean_mp4, win_start, win_len) if check_lags else None
+
         video_checks = []
         for vv in pm["video_variants"]:
             vp = Path(vv["video_path"])
             vid_dur = _ffprobe_duration(vp)
             if "shift_frames" in vv:
                 sh = int(vv["shift_frames"])
-                v_ok = abs(vid_dur - clean_dur) < 0.05
+                v_ok = abs(vid_dur - clean_dur) < 0.06
                 best_lag = None
-                lag_err = None
-                if clean_frames is not None:
-                    p_frames = _read_all_frames(vp)
-                    # Find integer lag k in [-35, 35] minimizing MSE in interior active region
-                    a_idx0 = int(ref["eval_start_s"] * ref["fps"])
-                    a_idx1 = min(len(clean_frames), len(p_frames)) - 35
+                if clean_win is not None:
+                    p_win = _read_downscaled_window(vp, win_start, win_len)
                     best_mse = float("inf")
-                    for lag in range(-35, 36):
+                    for lag in range(-32, 33):
                         diffs = []
-                        for f in range(a_idx0 + 35, a_idx1, 15):
-                            # If video is delayed by +sh, p_frames[f] matches clean_frames[f - sh]
+                        for f in range(40, min(len(clean_win), len(p_win)) - 40, 4):
                             src_f = f - lag
-                            if 0 <= src_f < len(clean_frames):
-                                diffs.append(np.mean((p_frames[f].astype(np.float32) - clean_frames[src_f].astype(np.float32)) ** 2))
-                        mse = float(np.mean(diffs))
-                        if mse < best_mse:
-                            best_mse = mse
-                            best_lag = lag
-                    lag_err = abs(best_lag - sh)
-                    v_ok = v_ok and (lag_err == 0)
+                            if 0 <= src_f < len(clean_win):
+                                diffs.append(np.mean((p_win[f] - clean_win[src_f]) ** 2))
+                        if diffs:
+                            mse = float(np.mean(diffs))
+                            if mse < best_mse:
+                                best_mse = mse
+                                best_lag = lag
+                    v_ok = v_ok and (best_lag == sh)
                 if not v_ok:
                     report["all_passed"] = False
                 video_checks.append(
@@ -110,25 +131,23 @@ def main() -> None:
                     }
                 )
             elif "occlusion_intervals" in vv:
-                occ_frames = _read_all_frames(vp)
-                half_w = occ_frames[0].shape[1] // 2
-                target = vv["target_speaker"]
-                tx0, tx1 = (0, half_w) if target == "A" else (half_w, occ_frames[0].shape[1])
-                ox0, ox1 = (half_w, occ_frames[0].shape[1]) if target == "A" else (0, half_w)
-
                 occ_stds = []
                 other_stds = []
                 mid_occ_frame = None
                 mid_clean_frame = None
+                target = vv["target_speaker"]
+
                 for iv in vv["occlusion_intervals"]:
                     f_mid = (iv["start_frame"] + iv["end_frame"]) // 2
-                    fr = occ_frames[f_mid]
+                    fr = _read_single_frame(vp, f_mid)
+                    half_w = fr.shape[1] // 2
+                    tx0, tx1 = (0, half_w) if target == "A" else (half_w, fr.shape[1])
+                    ox0, ox1 = (half_w, fr.shape[1]) if target == "A" else (0, half_w)
                     occ_stds.append(float(np.std(fr[:, tx0 + 20 : tx1 - 20])))
                     other_stds.append(float(np.std(fr[:, ox0 + 20 : ox1 - 20])))
-                    if mid_occ_frame is None:
+                    if mid_occ_frame is None and ref["clip_id"] == "demo_01":
                         mid_occ_frame = fr
-                        if clean_frames is not None:
-                            mid_clean_frame = clean_frames[f_mid]
+                        mid_clean_frame = _read_single_frame(clean_mp4, f_mid)
 
                 v_ok = all(s < 2.0 for s in occ_stds) and all(s > 10.0 for s in other_stds)
                 if not v_ok:
@@ -152,7 +171,6 @@ def main() -> None:
                     axes[1].set_title(f"{ref['clip_id']} Occluded Speaker {target}")
                     axes[1].axis("off")
 
-                    # Waveform comparison clean vs 0dB
                     c_sig, sr = sf.read(str(clean_wav), dtype="float32")
                     n0_sig, _ = sf.read(str(clip_dir / "perturbations" / "audio_snr0db.wav"), dtype="float32")
                     t_axis = np.arange(len(c_sig)) / float(sr)

@@ -1,13 +1,12 @@
-"""Deterministic audio-noise, A/V desync offset, and visual occlusion generators."""
+"""Deterministic audio-noise, A/V desync offset, and visual occlusion generators (streaming O(1)-RAM)."""
 
 from __future__ import annotations
 
 import math
 import random
 import subprocess
-import tempfile
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
 
 import cv2
 import numpy as np
@@ -50,7 +49,6 @@ def generate_audio_noise_variant(
     rng = random.Random(seed)
     crop_offset = rng.randint(0, max(0, len(noise_raw) - 1))
 
-    # Tile starting from deterministic crop_offset
     rolled = np.roll(noise_raw, -crop_offset)
     if len(rolled) < n_samples:
         reps = int(math.ceil(n_samples / max(1, len(rolled))))
@@ -79,7 +77,6 @@ def generate_audio_noise_variant(
     else:
         clean_scaled = clean.astype(np.float64)
 
-    # Measure SNR strictly over active speech mask
     p_sig = float(np.sum(clean_scaled[mask] ** 2))
     p_noi = float(np.sum(scaled_noise[mask] ** 2)) + 1e-18
     measured_snr_db = 10.0 * math.log10(p_sig / p_noi)
@@ -106,36 +103,52 @@ def generate_audio_noise_variant(
     }
 
 
-def _mux_frames_with_audio(frames: list[np.ndarray], audio_wav_path: Path, out_mp4: Path, fps: int) -> None:
-    h, w = frames[0].shape[:2]
+def _stream_frames_to_mp4(
+    frame_iter: Iterable[np.ndarray],
+    *,
+    width: int,
+    height: int,
+    fps: int,
+    audio_wav_path: Path,
+    out_mp4: Path,
+) -> int:
+    """Pipe BGR24 raw frames directly into ffmpeg H.264 encoder with O(1) memory."""
     out_mp4.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="perturb_vid_") as td:
-        raw_avi = Path(td) / "raw.avi"
-        writer = cv2.VideoWriter(str(raw_avi), cv2.VideoWriter_fourcc(*"MJPG"), fps, (w, h))
-        for fr in frames:
-            writer.write(fr)
-        writer.release()
-        subprocess.run(
-            [
-                "ffmpeg", "-y", "-i", str(raw_avi), "-i", str(audio_wav_path),
-                "-c:v", "libx264", "-preset", "fast", "-crf", "19", "-pix_fmt", "yuv420p",
-                "-c:a", "aac", "-b:a", "128k", "-shortest",
-                str(out_mp4), "-loglevel", "error",
-            ],
-            check=True,
-        )
+    cmd = [
+        "ffmpeg", "-y",
+        "-f", "rawvideo",
+        "-vcodec", "rawvideo",
+        "-pix_fmt", "bgr24",
+        "-s", f"{width}x{height}",
+        "-r", str(fps),
+        "-i", "pipe:0",
+        "-i", str(audio_wav_path),
+        "-c:v", "libx264", "-preset", "fast", "-crf", "19", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "128k", "-shortest",
+        str(out_mp4), "-loglevel", "error",
+    ]
+    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+    assert proc.stdin is not None
+    written = 0
+    try:
+        for fr in frame_iter:
+            proc.stdin.write(np.ascontiguousarray(fr).tobytes())
+            written += 1
+    finally:
+        proc.stdin.close()
+        ret = proc.wait()
+        if ret != 0:
+            raise subprocess.CalledProcessError(ret, cmd)
+    return written
 
 
-def _read_all_frames(video_path: Path) -> list[np.ndarray]:
+def _probe_video_shape(video_path: Path) -> tuple[int, int, int]:
     cap = cv2.VideoCapture(str(video_path))
-    frames: list[np.ndarray] = []
-    while True:
-        ok, fr = cap.read()
-        if not ok:
-            break
-        frames.append(fr)
+    w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+    h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
     cap.release()
-    return frames
+    return w, h, n
 
 
 def generate_video_offset_variant(
@@ -145,28 +158,63 @@ def generate_video_offset_variant(
     *,
     nominal_offset_s: float,
     fps: int = 25,
-    frames_cache: list[np.ndarray] | None = None,
 ) -> dict[str, Any]:
-    """Shift video frames relative to audio (+ = video delayed, - = video advanced)."""
-    frames = frames_cache if frames_cache is not None else _read_all_frames(clean_mp4_path)
-    n = len(frames)
-    # Round half away from zero so +/-0.5s has symmetric magnitude
+    """Streamingly shift video frames relative to audio (+ = video delayed, - = video advanced)."""
+    w, h, n = _probe_video_shape(clean_mp4_path)
     shift_frames = int(math.copysign(math.floor(abs(nominal_offset_s * fps) + 0.5), nominal_offset_s))
     actual_offset_s = round(shift_frames / float(fps), 4)
 
-    if shift_frames > 0:
-        # Video delayed: frame[t] shows original frame[t - shift_frames]
-        pad = [frames[0]] * min(shift_frames, n)
-        shifted = (pad + frames)[:n]
-    elif shift_frames < 0:
-        # Video advanced: frame[t] shows original frame[t + |shift_frames|]
-        k = min(abs(shift_frames), n)
-        pad = [frames[-1]] * k
-        shifted = (frames[k:] + pad)[:n]
-    else:
-        shifted = frames
+    def _iter_shifted() -> Iterable[np.ndarray]:
+        cap = cv2.VideoCapture(str(clean_mp4_path))
+        try:
+            if shift_frames > 0:
+                ok, first_fr = cap.read()
+                if not ok:
+                    return
+                pad_n = min(shift_frames, n)
+                for _ in range(pad_n):
+                    yield first_fr
+                rem = n - pad_n
+                if rem > 0:
+                    yield first_fr
+                    for _ in range(rem - 1):
+                        ok, fr = cap.read()
+                        if not ok:
+                            break
+                        yield fr
+            elif shift_frames < 0:
+                skip_n = min(abs(shift_frames), max(0, n - 1))
+                for _ in range(skip_n):
+                    cap.read()
+                last_fr = None
+                kept = 0
+                while True:
+                    ok, fr = cap.read()
+                    if not ok:
+                        break
+                    last_fr = fr
+                    yield fr
+                    kept += 1
+                if last_fr is not None:
+                    for _ in range(max(0, n - kept)):
+                        yield last_fr
+            else:
+                while True:
+                    ok, fr = cap.read()
+                    if not ok:
+                        break
+                    yield fr
+        finally:
+            cap.release()
 
-    _mux_frames_with_audio(shifted, clean_wav_path, out_mp4_path, fps=fps)
+    written = _stream_frames_to_mp4(
+        _iter_shifted(),
+        width=w,
+        height=h,
+        fps=fps,
+        audio_wav_path=clean_wav_path,
+        out_mp4=out_mp4_path,
+    )
 
     tag = f"offset_{'pos' if nominal_offset_s >= 0 else 'neg'}{abs(nominal_offset_s):.1f}s"
     return {
@@ -176,7 +224,7 @@ def generate_video_offset_variant(
         "shift_frames": shift_frames,
         "actual_offset_s": actual_offset_s,
         "fps": fps,
-        "num_frames": n,
+        "num_frames": written,
     }
 
 
@@ -189,15 +237,10 @@ def generate_video_occlusion_variant(
     target_speaker: str = "A",
     num_turns: int = 2,
     fps: int = 25,
-    frames_cache: list[np.ndarray] | None = None,
 ) -> dict[str, Any]:
-    """Occlude target_speaker's half-frame during selected non-calibration speaking turns."""
-    frames = [fr.copy() for fr in (frames_cache if frames_cache is not None else _read_all_frames(clean_mp4_path))]
-    n = len(frames)
-    h, w = frames[0].shape[:2]
-
+    """Streamingly occlude target_speaker's half-frame during selected non-calibration turns."""
+    w, h, n = _probe_video_shape(clean_mp4_path)
     eval_target_turns = [t for t in turns if not t.get("is_calibration", False) and t["speaker_id"] == target_speaker]
-    # Pick evenly spaced eval turns of target_speaker (e.g., 1st and 3rd if available)
     if len(eval_target_turns) >= num_turns * 2:
         selected = eval_target_turns[::2][:num_turns]
     else:
@@ -205,11 +248,11 @@ def generate_video_occlusion_variant(
 
     x0, x1 = (0, w // 2) if target_speaker == "A" else (w // 2, w)
     occlusion_intervals: list[dict[str, Any]] = []
+    occ_ranges: list[tuple[int, int]] = []
     for t in selected:
         f0 = max(0, int(round(float(t["start_s"]) * fps)))
         f1 = min(n, int(round(float(t["end_s"]) * fps)))
-        for fi in range(f0, f1):
-            frames[fi][:, x0:x1] = (28, 28, 28)
+        occ_ranges.append((f0, f1))
         occlusion_intervals.append(
             {
                 "speaker_id": target_speaker,
@@ -222,7 +265,29 @@ def generate_video_occlusion_variant(
             }
         )
 
-    _mux_frames_with_audio(frames, clean_wav_path, out_mp4_path, fps=fps)
+    def _iter_occluded() -> Iterable[np.ndarray]:
+        cap = cv2.VideoCapture(str(clean_mp4_path))
+        fi = 0
+        try:
+            while True:
+                ok, fr = cap.read()
+                if not ok:
+                    break
+                if any(f0 <= fi < f1 for f0, f1 in occ_ranges):
+                    fr[:, x0:x1] = (28, 28, 28)
+                yield fr
+                fi += 1
+        finally:
+            cap.release()
+
+    written = _stream_frames_to_mp4(
+        _iter_occluded(),
+        width=w,
+        height=h,
+        fps=fps,
+        audio_wav_path=clean_wav_path,
+        out_mp4=out_mp4_path,
+    )
 
     return {
         "condition_id": f"occlude_{target_speaker}",
@@ -230,5 +295,5 @@ def generate_video_occlusion_variant(
         "target_speaker": target_speaker,
         "occlusion_intervals": occlusion_intervals,
         "fps": fps,
-        "num_frames": n,
+        "num_frames": written,
     }

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import gc
 import json
 from pathlib import Path
 
@@ -10,11 +11,24 @@ import yaml
 
 from voice_final.dataset_builder import build_chinese_lips_splits, build_ext_talkvid_split
 from voice_final.perturbations import (
-    _read_all_frames,
     generate_audio_noise_variant,
     generate_video_occlusion_variant,
     generate_video_offset_variant,
 )
+
+
+def _load_existing_refs(out_dir: Path, cfg: dict) -> list[dict]:
+    refs = []
+    for split in ["demo", "dev", "test"]:
+        for spec in cfg["chinese_lips_splits"][split]:
+            rp = out_dir / split / spec["clip_id"] / "reference.json"
+            if rp.exists():
+                refs.append(json.loads(rp.read_text(encoding="utf-8")))
+    for cid in ["ext_01", "ext_02"]:
+        rp = out_dir / "ext_talkvid" / cid / "reference.json"
+        if rp.exists():
+            refs.append(json.loads(rp.read_text(encoding="utf-8")))
+    return refs
 
 
 def main() -> None:
@@ -22,6 +36,7 @@ def main() -> None:
     parser.add_argument("--config", type=Path, default=Path("configs/dataset_v1.yaml"))
     parser.add_argument("--raw-root", type=Path, default=Path("data/raw"))
     parser.add_argument("--out-dir", type=Path, default=Path("data/benchmark_v1"))
+    parser.add_argument("--reuse-clean", action="store_true", help="Reuse existing clean reference.json/wav/mp4 clips.")
     parser.add_argument("--skip-chinese-lips", action="store_true")
     parser.add_argument("--skip-talkvid", action="store_true")
     args = parser.parse_args()
@@ -30,33 +45,36 @@ def main() -> None:
     open_manifest = json.loads((args.raw_root / "open_data_manifest.json").read_text(encoding="utf-8"))
 
     all_refs: list[dict] = []
-    if not args.skip_chinese_lips:
-        cl_sha = open_manifest.get("chinese_lips_val", {}).get("sha", "unknown")
-        all_refs.extend(
-            build_chinese_lips_splits(
-                cfg,
-                raw_root=args.raw_root / "chinese_lips",
-                out_dir=args.out_dir,
-                source_sha=cl_sha,
+    if args.reuse_clean:
+        all_refs = _load_existing_refs(args.out_dir, cfg)
+        print(f"Reusing {len(all_refs)} existing clean clips from {args.out_dir}")
+    else:
+        if not args.skip_chinese_lips:
+            cl_sha = open_manifest.get("chinese_lips_val", {}).get("sha", "unknown")
+            all_refs.extend(
+                build_chinese_lips_splits(
+                    cfg,
+                    raw_root=args.raw_root / "chinese_lips",
+                    out_dir=args.out_dir,
+                    source_sha=cl_sha,
+                )
             )
-        )
+            gc.collect()
 
-    if not args.skip_talkvid:
-        tv_sha = open_manifest.get("talkvid_zh", {}).get("sha")
-        if not tv_sha:
-            tv_sha = "11145b122686d7c4d5f7f9294564dd5b467378a7"
-        all_refs.extend(
-            build_ext_talkvid_split(
-                probe_json=args.raw_root / "talkvid_zh" / "probe_summary.json",
-                out_dir=args.out_dir,
-                source_sha=tv_sha,
-                seed=int(cfg["seed"]),
-                fps=int(cfg["fps"]),
-                sr=int(cfg["sample_rate"]),
+        if not args.skip_talkvid:
+            tv_sha = open_manifest.get("talkvid_zh", {}).get("sha") or "11145b122686d7c4d5f7f9294564dd5b467378a7"
+            all_refs.extend(
+                build_ext_talkvid_split(
+                    probe_json=args.raw_root / "talkvid_zh" / "probe_summary.json",
+                    out_dir=args.out_dir,
+                    source_sha=tv_sha,
+                    seed=int(cfg["seed"]),
+                    fps=int(cfg["fps"]),
+                    sr=int(cfg["sample_rate"]),
+                )
             )
-        )
+            gc.collect()
 
-    # Generate deterministic perturbations per clip
     pcfg = cfg["perturbations"]
     fps = int(cfg["fps"])
     base_seed = int(cfg["seed"])
@@ -92,7 +110,6 @@ def main() -> None:
             meta["noise_repo_path"] = noise_rel
             audio_variants.append(meta)
 
-        frames_cache = _read_all_frames(clean_mp4)
         video_variants = []
         for off in offset_list:
             tag = f"video_offset_{'pos' if off >= 0 else 'neg'}{abs(off):.1f}s.mp4"
@@ -102,7 +119,6 @@ def main() -> None:
                 pdir / tag,
                 nominal_offset_s=float(off),
                 fps=fps,
-                frames_cache=frames_cache,
             )
             video_variants.append(meta)
 
@@ -115,7 +131,6 @@ def main() -> None:
             target_speaker=occ_target,
             num_turns=int(pcfg.get("occlusion_num_turns", 2)),
             fps=fps,
-            frames_cache=frames_cache,
         )
         video_variants.append(occ_meta)
 
@@ -126,6 +141,7 @@ def main() -> None:
             "video_variants": video_variants,
         }
         (clip_dir / "perturbations_manifest.json").write_text(json.dumps(p_manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+        gc.collect()
         print(f"[Perturb] {split}/{clip_id}: {len(audio_variants)} audio + {len(video_variants)} video variants")
 
     index_path = args.out_dir / "dataset_index.json"

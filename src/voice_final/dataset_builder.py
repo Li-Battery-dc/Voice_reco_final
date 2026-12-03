@@ -491,6 +491,11 @@ def build_chinese_lips_splits(
                     sr=sr,
                 )
                 built_refs.append(ref)
+                utts_a.clear()
+                utts_b.clear()
+                idle_a.clear()
+                idle_b.clear()
+                gc.collect()
                 print(f"[Chinese-LiPS] Built {split_name}/{clip_id}: dur={ref['duration_s']}s, eval_speech={ref['total_eval_speech_s']}s, overlap={ref['total_overlap_s']}s")
     finally:
         face_est.close()
