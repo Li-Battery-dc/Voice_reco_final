@@ -232,6 +232,7 @@ def trim_redundant_suptitles(out_dir: Path) -> None:
         ("outputs/stage04_exp/figures/fig2_video_perturb_test.png", "fig3b_video_perturb.png", 64),
         ("outputs/stage04_exp/figures/fig3_external_validation.png", "fig4_external_val.png", 64),
         ("outputs/stage04_ablation/fig5_ablation_and_pareto.png", "fig5_ablation_pareto.png", 64),
+        ("outputs/stage04_exp/figures/fig4_case_studies.png", "fig6_case_studies.png", 0),
         ("outputs/stage05_ext/figures/fig_stage05_avsr_comparison.png", "fig7_en_avsr.png", 64),
     ]
     out_dir.mkdir(parents=True, exist_ok=True)

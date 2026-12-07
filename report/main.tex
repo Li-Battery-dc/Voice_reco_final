@@ -1,9 +1,8 @@
 % !TEX program = xelatex
-% 提交前请在下方作者栏填入个人姓名与学号，然后运行：
-%   .venv/bin/python scripts/run_project.py build-report
+% 编译命令：.venv/bin/python scripts/run_project.py build-report
 \documentclass[10pt,a4paper,fontset=none]{ctexart}
 
-\usepackage[top=2.1cm,bottom=2.1cm,left=2.1cm,right=2.1cm,headheight=16pt]{geometry}
+\usepackage[top=2.1cm,bottom=2.1cm,left=2.1cm,right=2.1cm,headheight=19pt]{geometry}
 \usepackage{fontspec}
 \usepackage{amsmath,amssymb}
 \usepackage{graphicx}
@@ -31,23 +30,24 @@
 
 \hypersetup{
   pdftitle={噪声与音画失同步下的中文双人说话人归属转写},
+  pdfauthor={刘东琛 (2023011040)},
 }
 
-\linespread{1.18}
+\linespread{1.16}
 \setlength{\parindent}{2em}
-\setlength{\parskip}{0.22em}
-\setlist[itemize]{leftmargin=1.8em,itemsep=0.14em,topsep=0.22em,parsep=0pt}
-\setlist[enumerate]{leftmargin=1.8em,itemsep=0.14em,topsep=0.22em,parsep=0pt}
+\setlength{\parskip}{0.18em}
+\setlist[itemize]{leftmargin=1.8em,itemsep=0.12em,topsep=0.2em,parsep=0pt}
+\setlist[enumerate]{leftmargin=1.8em,itemsep=0.12em,topsep=0.2em,parsep=0pt}
 
 \ctexset{
   section = {
     format = \large\sffamily\bfseries,
-    beforeskip = 1.15ex plus 0.25ex minus 0.15ex,
-    afterskip = 0.55ex plus 0.15ex,
+    beforeskip = 1.25ex plus 0.25ex minus 0.15ex,
+    afterskip = 0.6ex plus 0.15ex,
   },
   subsection = {
     format = \normalsize\sffamily\bfseries,
-    beforeskip = 0.8ex plus 0.2ex minus 0.1ex,
+    beforeskip = 0.85ex plus 0.2ex minus 0.1ex,
     afterskip = 0.35ex plus 0.1ex,
   },
 }
@@ -63,106 +63,270 @@
 
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
 
 \begin{document}
 
 % ===== Title =====
 \begin{center}
-  {\Large\sffamily\bfseries 噪声与音画失同步下的中文双人说话人归属转写}\\[0.35em]
-  {\normalsize\color{TextGray} Audio-Visual Chinese Two-Speaker Attributed Transcription under Noise and Desynchronization}\\[0.6em]
-  {\small 课程：智能语音处理 \quad|\quad 作者：\textit{[姓名 / 学号]} \quad|\quad 2026 年 12 月}
+  {\Large\sffamily\bfseries 噪声与音画失同步下的中文双人说话人归属转写}\\[0.4em]
+  {\small 刘东琛（2023011040） \quad|\quad 2026 年 12 月}
 \end{center}
 \vspace{-0.2em}
 \noindent{\color{RuleGray}\rule{\linewidth}{0.7pt}}
 \vspace{0.35em}
 
-% ===== Concise Abstract (no raw metric dump) =====
+% ===== Abstract =====
 \begin{quote}
 \small
-\noindent\textbf{摘要：}单机位双人访谈与会议视频在环境噪声及同性别交谈条件下，纯音频说话人归属容易发生串人错误；而直接引入固定权重的视觉活跃说话人线索，在真实视频常见的音画失同步或局部遮挡下又会引发性能退化。围绕“以语音为主线、视觉为可控辅助”的设计原则，本文构建了一套面向中文双人对话的端到端说话人归属转写与字幕生成系统，并提出结合独立嘴部运动互相关同步自检与双脸可见度门控的动态融合方法。本文在受控分屏基准、真实同房间双人对话以及跨领域网播视频上开展了严格的同源转写对照实验，进一步通过门控组件消融与安全性—收益权衡分析剖析了动态融合的作用机理与保守性边界，并结合英文端到端音视频语音识别对照实验反向验证了视觉失真下显式回退机制的必要性。实验表明，动态门控能够在同步带噪条件下保留视觉纠偏增益，并在人工及原生音画失同步与遮挡条件下可靠回退至纯音频基线。\\[0.25em]
-\noindent\textbf{关键词：}说话人归属转写；音视频动态融合；音画失同步检测；多说话人字错误率；音视频语音识别
+\noindent\textbf{摘要：}单机位双人访谈与会议视频的说话人归属转写，要求在复杂声学条件下不仅准确转写“说了什么”，还要将每句语音可靠分辨并绑定到画面中的固定人物身份（“谁说的”）。在低信噪比环境噪声或声学特征相近的高混淆对话中，纯音频说话人日志系统容易在轮次切换与短句处出现归属错误；引入视觉活跃说话人识别线索虽能辅助消歧，但当视频发生音画失同步或人脸局部遮挡时，直接采用固定权重融合反而会引发负迁移。围绕“以语音为主线、视觉为可控辅助”的工程与研究路线，本作业首先复现并组合开源语音识别与对齐模型（Qwen3-ASR 0.6B、Qwen3-ForcedAligner 0.6B）、纯音频说话人切分模型（pyannote Community-1）以及视觉人脸追踪与活跃说话人检测工作（S3FD + LR-ASD），搭建了完整的中文双人归属转写与字幕生成流水线，并复现了英文端到端音视频语音识别模型（Whisper-Flamingo 与 AV-HuBERT）作为跨任务对照。在复现联调与初步探索中，发现了上游实现缺陷、LR-ASD 原始分值尺度失配与共享音轨假激活、合成静止空镜伪影、固定融合在失同步/遮挡下的性能退化，以及单一最小排列字错误率（cpCER）无法暴露“整体身份贴反”等四类关键问题。针对上述问题，完成了工具链隔离修复与特征解耦缓存、无监督分面分位数归一化、独立于 LR-ASD 的嘴部运动—语音包络互相关同步自检、可见度与音频不确定度联合动态门控，并引入禁止排列的固定身份字幕贴对率补充评测。在严格保持说话人互斥与防泄漏开场校准的受控分屏基准、零调参真实双人互动对话集以及野生网播短片上的同源对照实验表明，动态门控既能在同步带噪条件下保留视觉纠偏收益，又能在人工偏移、遮挡及真实视频原生 $-1.08\text{ s}$ 失同步下可靠回退至纯音频基线；事后消融、安全性—收益帕累托分析与英文端到端 AVSR 7 条件对照进一步揭示了硬音频区间置信度造成的保守性边界及显式门控的普遍意义。\\[0.25em]
+\noindent\textbf{关键词：}说话人归属转写；说话人日志；音视频动态门控；音画失同步检测；最小排列字错误率；音视频语音识别
 \end{quote}
-\vspace{0.15em}
+\vspace{0.2em}
 
-\section{引言与背景定位}
+% ============================================================
+\section{实际问题与技术路线定位}
+% ============================================================
 
-\subsection{实际问题与研究内容}
-中文双人访谈、播客及会议录屏常以单机位画面配单路混音的形式存在。为了生成可读的访谈字幕，系统不仅需要完成语音转写与字级时间戳对齐（回答“说了什么”），还需要将每段话准确归属到画面中的固定人物身份（回答“谁说的”）。在干净且声纹差异明显的环境中，纯音频说话人日志系统已具备较高精度；但在低信噪比背景噪声或同性别双人交谈条件下，声纹聚类在轮次切换与短句处易出现归属混淆。此时，画面中的人脸唇部运动能够提供自然的跨模态消歧线索。
+\subsection{核心语音问题与探索目标}
 
-然而，视觉信息的引入并非在所有条件下都有益。真实采集、传输或剪辑视频常存在数百毫秒至秒级的音画不同步，以及低头、侧脸或局部遮挡造成的唇部缺失。若系统采用固定权重盲目融合视觉打分，错位或失真的视觉特征反而会推翻原本正确的音频判断。针对这一核心矛盾，本文重点研究三个问题：
+中文双人访谈、播客及会议录屏常以“单机位双人画面 + 单路混合音频”的形式保存。为了自动生成可读的双人访谈字幕，系统必须同时完成两项核心语音处理任务：一是语音转写与字级时间戳对齐（回答“在什么时候说了什么”），二是说话人切分、聚类与身份绑定（回答“这句话属于画面中哪一位说话人”）。当录音环境干净且两位说话人声学特征差异明显时，仅依赖声学信号的纯音频说话人日志（Speaker Diarization）已具备较高的分辨精度；然而，在实际噪声干扰或两位说话人声线相近（例如将其作为高混淆难度的压力测试场景）的对话条件下，声学聚类在说话人轮次切换边界、短促应答和低信噪比片段上极易发生误判，进而使字幕标签张冠李戴。
+
+面对纯音频说话人分辨的瓶颈，画面中左右两位人物的嘴部运动自然提供了跨模态的辅助判别线索：说话人发声时往往伴随着持续的唇部开合运动。但初步分析与实验表明，直接引入视觉辅助信息同样面临严峻的现实风险——真实录制、剪辑或网络转码视频经常存在数百毫秒至秒级的音画不同步，以及低头、侧脸或短暂遮挡导致的局部嘴部不可见。如果系统不加甄别地将视觉打分按固定权重融入音频结果，错位或失真的视觉特征就会推翻原本正确的音频判断，造成“引入辅助模态反而劣于纯音频基线”的负迁移现象。
+
+围绕这一核心矛盾，本大作业以课程基本要求（基于开源模型搭建端到端基线并在受控条件下开展定量评测）与进阶要求（凝练探索中发现的关键问题、设计并实现改进方案、通过对比与消融分析优劣及边界）为框架，重点探索以下四个递进问题：
 \begin{enumerate}
-  \item 纯音频说话人归属在何种噪声强度与性别组合下开始显著退化；
-  \item 同步视觉线索能否在复用相同语音转写与时间戳的严格对照条件下稳定改善归属效果；
-  \item 当画面发生音画偏移或局部遮挡时，显式动态门控能否可靠回退到纯音频基线，以及安全性与收益之间存在怎样的权衡规律。
+  \item \textbf{基线复现与集成问题：}将开源中文 ASR、强制对齐、纯音频说话人日志与视觉活跃说话人检测组合为单机位双人归属转写系统时，存在哪些跨库兼容、输出特性、资源消耗与数据构建问题？
+  \item \textbf{纯音频退化与视觉辅助潜力：}随着背景噪声增强以及声学混淆度提高，纯音频说话人归属会在哪些环节显著退化？复用完全相同的转写文本与时间戳时，同步视觉线索能否稳定纠偏？
+  \item \textbf{固定融合的失真反噬与同步估计偏差：}当视频出现人工或原生音画偏移、局部人脸遮挡时，直接固定权重融合会发生怎样的退化？如何构造不受说话人模型耦合干扰的音画同步自检机制？
+  \item \textbf{动态门控改进效果与机制边界：}引入独立同步自检、可见度门控与音频不确定度联动机制后，能否在保留带噪纠偏增益的同时安全回退至纯音频基线？其安全性—收益权衡边界由哪些因素主导？
 \end{enumerate}
 
-\subsection{相关工作与技术范式定位}
-当前音视频语音处理主要有三条相关技术脉络，本工作的定位如下：
+\subsection{已有开源工作与路线选择}
+
+围绕“以语音主干解决说话人分辨问题，以视觉识别作可控辅助线索”的总体原则，本作业梳理并复现组合了三条直接相关的开源技术工作，并与端到端对话大模型范式作出明确区分：
+
 \begin{itemize}
-  \item \textbf{远场多说话人音视频日志与转写：}以 MISP 2025 挑战赛~\cite{misp2025}为代表的工作聚焦远场混响与噪声下的多说话人场景，采用最小排列字错误率（cpCER）联合衡量识别与归属精度。本文沿用该任务定义与 cpCER 指标，并补充禁止身份排列交换的固定人脸字幕贴对率，用于揭示字幕生产中“整体身份反转但 cpCER 不变”的隐蔽错误。
-  \item \textbf{显式决策级门控与端到端特征融合：}以 AV-HuBERT~\cite{avhubert} 和 Whisper-Flamingo~\cite{whisperflamingo} 为代表的端到端音视频语音识别（AVSR）通过交叉注意力在特征层隐式融合唇部信息，有效降低了带噪词错误率（WER），但在视觉受扰时缺乏显式外部回退约束。本文中文主线采用语音主干加显式决策级门控解决说话人归属问题，并在第 5 节引入英文端到端 AVSR 对照实验，从内容识别维度反向检验无显式门控跨模态融合的抗扰边界。
-  \item \textbf{与原生多模态实时语音大模型的差异：}以 GPT-Live~\cite{gptlive} 与 Gemini Live API~\cite{geminilive} 为代表的原生全双工语音大模型侧重低延迟流式对话生成，其内部表征黑盒且难以保证长时固定身份绑定与字级精确时间对齐；而访谈归属转写要求可审计的时间戳、稳定的左右人脸对应关系以及受扰时的确定性回退，模块化语音主线在此类生产任务中依然具有清晰优势。
+  \item \textbf{中文语音主干（转写、对齐与纯音频日志）：}采用通义千问开源的 \textbf{Qwen3-ASR 0.6B}~\cite{qwen3asr} 执行中文自动语音识别，配合 \textbf{Qwen3-ForcedAligner 0.6B}~\cite{qwen3asr} 生成汉字级精确时间戳并按标点与停顿切分为字幕单元；使用 \textbf{pyannote Community-1}~\cite{pyannote} 执行单路混音的纯音频说话人切分与聚类，同时提取其互斥轨道（\texttt{exclusive}）与允许重叠的标准轨道（\texttt{standard}），作为整套系统的纯音频说话人分辨基线。
+  \item \textbf{视觉辅助与多说话人音视频任务设定：}借鉴 \textbf{MISP 2025 音视频多说话人日志与识别挑战赛}~\cite{misp2025} 在远场带噪多说话人场景下的任务定义与最小排列字错误率（cpCER）评测框架，引入开源人脸检测器 \textbf{S3FD} 与轻量级活跃说话人检测模型 \textbf{LR-ASD}~\cite{lrasd} 提供逐帧面向人脸的活跃说话人视觉打分，辅助解决噪声下的说话人分辨混淆；同时针对字幕生产需求，补充禁止排列互换的固定身份贴对率以弥补 cpCER 的评测盲区。
+  \item \textbf{跨任务端到端融合对照工作：}为验证“无显式门控的跨模态融合在视觉受扰时是否存在共性脆弱性”，在拓展实验部分复现了英文端到端音视频语音识别模型 \textbf{Whisper-Flamingo}~\cite{whisperflamingo}（基于 Whisper 骨干与 \textbf{AV-HuBERT}~\cite{avhubert} 视觉特征的门控交叉注意力融合）。尽管中文主线聚焦“谁说的”（说话人归属），英文对照聚焦“说了什么”（内容识别），两者均能在严格的音画延迟与嘴部遮挡对照下揭示显式门控与音频基线回退的必要性。
+  \item \textbf{与原生多模态实时语音大模型的路线差异：}近年来以 \textbf{GPT-Live}~\cite{gptlive} 与 \textbf{Gemini Live API}~\cite{geminilive} 为代表的原生多模态全双工语音大模型在低延迟流式语音交互中表现突出，但其核心设计目标是端到端实时对话生成，内部表征为黑盒形态，既难以输出可审计的汉字级起止时间戳，也缺乏在长时对话中稳定绑定画面左右固定人物身份及在视觉失真时确定性回退纯音频的机制。因此，面向双人说话人归属转写这一强调精确时间戳、稳定身份对应与抗扰安全性的语音分析问题，选择模块化的开源语音主干加可控视觉辅助路线更为直接有效。
 \end{itemize}
 
-\section{系统架构与动态门控融合方法}
+% ============================================================
+\section{已有工作的复现搭建与初步探索发现的问题}
+% ============================================================
 
-\subsection{以语音为主线的系统架构}
-系统整体数据流如图~\ref{fig:arch} 所示，输入为双人单机位视频与单路混音，输出为带时间戳和固定人脸标签（A/B）的中文转写与访谈字幕。系统由语音主线、可选视觉辅助支线与动态门控融合模块构成：
-\begin{enumerate}
-  \item \textbf{语音主线：}采用 Qwen3-ASR 0.6B~\cite{qwen3asr} 执行中文语音转写，利用 Qwen3-ForcedAligner 0.6B 获取汉字级时间戳并按标点与停顿聚合为字幕单元；同时采用 pyannote Community-1~\cite{pyannote} 提取互斥轨道与标准重叠轨道的说话人切分结果。同一音频条件下，所有融合策略复用同一份转写文本与字级时间戳，确保前端识别误差完全一致，使后续对比严格聚焦于说话人归属差异。
-  \item \textbf{视觉辅助与同步自检支线：}采用 S3FD 检测与追踪双人人脸轨迹，依据画面水平位置将左右人脸轨迹分别绑定至固定身份 A、B，并统计嘴部区域像素标准差以判定局部遮挡；在此基础上，一方面调用 LR-ASD~\cite{lrasd} 输出逐帧活跃说话人打分，另一方面利用独立于活跃说话人模型的嘴部运动与语音包络互相关估计当前音画同步置信度。当视频流缺失时，该支线平滑退化而不影响语音主线运行。
-  \item \textbf{动态门控归属融合：}依据开场校准映射、音频归属不确定度、双脸可见度以及独立同步置信度动态计算视觉融合权重，完成单元级说话人决策并渲染访谈字幕。
-\end{enumerate}
+\subsection{开源模块组合与端到端基线搭建}
+
+在系统实现上，我们将前述开源模型组合为图~\ref{fig:arch} 所示的模块化流水线。系统输入为双人单机位视频（含左右两人面部画面）和 16~kHz 单路混音，输出为带有字级汇总时间戳、固定人物标签（A/B）的中文转写结果与双人访谈硬字幕视频。流水线由两条解耦的信号支线与后端决策融合模块组成：
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=0.98\linewidth]{figures/fig0_system_architecture.png}
-  \caption{以语音为主线的中文双人说话人归属转写与动态门控融合系统总体架构。}
+  \caption{以语音为主线的中文双人说话人归属转写系统总体架构。上方虚线框为同源语音主线，下方虚线框为可选的视觉辅助与独立音画同步自检支线，二者在右侧动态门控归属融合模块汇合，支持在视觉缺失或失真时无损回退至纯音频基线。}
   \label{fig:arch}
 \end{figure}
 
-\subsection{防泄漏身份校准、音频基线与视觉归一化}
-\textbf{防泄漏开场身份校准：}每段对话起始均保留独立的开场校准时段 $[0, t_{\mathrm{calib}})$（不纳入后续指标评测）。系统严格限定仅使用 $t_{\mathrm{end}} \le t_{\mathrm{calib}}$ 区间内的说话人轮次，将纯音频聚类产生的匿名编号映射至画面左右固定身份 $d\in\{A,B\}$，从机制上隔离测试段标签信息。
+\begin{enumerate}
+  \item \textbf{同源语音主线（图~\ref{fig:arch} 上方虚线框）：}同一路音频首先并行送入两个语音模块。左侧上方由 Qwen3-ASR 0.6B 完成整段中文转写，并由 Qwen3-ForcedAligner 0.6B 生成每个汉字的精确起止时间戳，随后依据标点符号与停顿间隔聚合成结构化的字幕单元（\texttt{transcript\_units}）；左侧下方由 pyannote Community-1 执行双人说话人切分与聚类（设置 \texttt{num\_speakers=2}），导出互斥轨道与标准轨道。二者汇入“音频基线与身份校准”模块，基于开场校准时段将匿名聚类编号映射至固定画面位置标签（A/B），形成纯音频归属得分与不确定度特征。重要的一点是，在后续对照实验中，同一音频条件下的所有融合策略均严格复用完全相同的字幕单元、时间戳与开场身份映射，从而消除 ASR 转写随机性带来的混杂误差。
+  \item \textbf{可选视觉辅助与同步自检支线（图~\ref{fig:arch} 下方虚线框）：}该支线仅在存在有效视频流时启动。首先由 S3FD 逐帧检测人脸边界框并结合场景切分与 IoU 追踪生成稳定人脸轨迹，按水平中心位置绑定为左脸（A）与右脸（B），同步裁剪嘴部局部区域计算像素标准差以估计局部可见度；追踪裁剪后的 $112\times 112$ 灰度人脸序列与音频 MFCC 特征送入 LR-ASD 输出逐帧活跃说话人打分。与此同时，独立音画同步自检模块仅接收语音主线传来的原始语音包络（图~\ref{fig:arch} 中部虚线箭头）与人脸轨迹提取的嘴部像素帧差活动度，在完全不接触 LR-ASD 和 diarization 输出的条件下独立估计当前音画延迟与同步置信度。
+  \item \textbf{归属决策与字幕渲染（图~\ref{fig:arch} 右侧）：}动态门控模块综合音频基线得分、LR-ASD 视觉打分、双脸可见度以及同步置信度，实时调节视觉融合权重并输出单元级说话人标签；若输入仅含音频（无视频流）或人脸全部不可见，视觉支线自动跳过，系统退化为纯音频基线正常输出字幕。
+\end{enumerate}
 
-\textbf{纯音频基线：}对于每个字幕单元 $u=[t_s, t_e)$，基于音频切分的互斥轨道计算其与身份 $d\in\{A,B\}$ 的时间重叠占比 $\mathrm{ov}_d(u)\in[0,1]$，并由标准轨道统计双人交叠率 $\rho_{\mathrm{ov}}(u)$。若 $\max_d \mathrm{ov}_d < 10^{-4}$ 或 $|\mathrm{ov}_A - \mathrm{ov}_B| < 10^{-4}$，系统显式标记为未知（UNK）而非随机指派。
+为验证最小端到端链路可行性并在本地 8~GiB 显存消费级笔记本 GPU（RTX 5060 Laptop）上稳定运行，我们对三组模型采用了\textbf{串行加载、即时推理并显式清空 CUDA 缓存}（\texttt{gc.collect()} 与 \texttt{torch.cuda.empty\_cache()}）的调度策略。在 22.4~s 合成双人短片与 86.8~s 真实互动访谈样片（\texttt{demo\_et\_01}）上的实测最小链路结果表明：
+\begin{itemize}
+  \item \textbf{端到端可跑通性与显存开销：}22.4~s 样片总推理耗时 32.70~s（实时率 $\mathrm{RTF}\approx 1.46$），其中 Qwen3-ASR 3.61~s、ForcedAligner 0.22~s（96/96 字对齐覆盖率 1.0000）、pyannote 7.41~s、S3FD 检测 12.58~s、LR-ASD 推理 7.81~s；86.8~s 真实对话样片总推理耗时 88.45~s（$\mathrm{RTF}\approx 1.02$），实现 400/400 字对齐与 3.97\% 干净转写字错误率（CER），全流程串行峰值显存仅 4,271~MiB（约 4.17~GiB），进程峰值常驻内存（RSS）约 4,320--4,451~MiB，完全适配本地开发与部署。
+  \item \textbf{退化模式冒烟通过：}在屏蔽视频输入的纯音频模式与人工遮挡单侧人脸的测试片上，流水线均未发生崩溃，仍能完整输出全部 16 条带 \texttt{[A]/[B]} 标签的中文字幕与硬字幕视频，为后续改进奠定了可靠基线。
+\end{itemize}
 
-\textbf{无监督视觉归一化与固定权重融合：}由于活跃说话人检测模型的原始输出在不同人脸间存在量纲差异，系统对每个身份全部可见帧的原始得分统计 10\% 与 90\% 分位数 $(p_{10,d}, p_{90,d})$，令 $\mu_d=\tfrac{1}{2}(p_{10,d}+p_{90,d})$、$\sigma_d=\max\bigl(0.5,\,\tfrac{1}{2}(p_{90,d}-p_{10,d})\bigr)$，得到标准化分值 $z_d=(s_d-\mu_d)/\sigma_d$。当双脸均可见时，采用相对对比映射到概率空间：
+\subsection{复现与初步探索中发现的四类关键问题}
+
+在将上述开源模块组合运行、构建测试基准并尝试直接进行音视频融合探索的过程中，我们并非一帆风顺，而是实测暴露了四类直接决定系统成败的核心问题：
+
+\begin{enumerate}
+  \item \textbf{开源工具链兼容冲突与上游实现缺陷：}
+  \begin{itemize}
+    \item \emph{命名空间劫持冲突：}在单环境先后导入 \texttt{qwen\_asr} 与 \texttt{LR-ASD} 时，触发 \texttt{ModuleNotFoundError: No module named 'model.faceDetector'}。经排查，\texttt{qwen\_asr} 依赖的 \texttt{nagisa} 在导入时将普通模块 \texttt{nagisa/model.py} 注册为 \texttt{sys.modules['model']}；按照 Python PEP~420 规则，常规模块优先级高于无 \texttt{\_\_init\_\_.py} 的命名空间目录 \texttt{repos/LR-ASD/model}，直接屏蔽了 LR-ASD 内部模块导入。
+    \item \emph{上游脚本 Bug 与单位混用：}S3FD 上游代码 \texttt{box\_utils.py} 仍使用 NumPy~2.x 已废弃的 \texttt{np.int} 类型，且 PyTorch~2.11 默认 \texttt{weights\_only=True} 无法直接加载旧版检查点；更隐蔽的是，上游 \texttt{Columbia\_test.py} 第 211 行在对齐音视频特征长度时，错误地将 25~fps 视频帧数直接与以秒为单位的音频长度取最小值，导致长度截断失准，且其默认执行 5 帧移动平均和保留 1 位小数四舍五入，破坏了逐帧得分的原始分辨力。
+    \item \emph{全帧内存缓存溢出与流式解码耗时：}早期生成 2~min 级别（近 3,000 帧）的 720p 音画扰动视频时，全帧缓存与编码副本导致占用突破 WSL2 13~GiB 内存上限而被系统 \texttt{SIGKILL}（退出码 137）终止；同时在多条件批量实验下，若每改变一次音频信噪比就重复运行 S3FD 人脸检测，将造成大量无效计算冗余（后续效率剖析显示 S3FD 占总耗时 72.0\%）。
+  \end{itemize}
+
+  \item \textbf{LR-ASD 视觉打分尺度失配、共享音轨假激活与静止空镜伪影：}
+  \begin{itemize}
+    \item \emph{未归一化量纲与非说话人假激活：}对 MVP 样片原始输出检查发现，LR-ASD 并非输出 $[0,1]$ 概率，而是范围跨度较大的未归一化正类 logit（实测 $[-3.8939, +5.1864]$），且左右不同人脸受画面尺度和表情习惯影响，其基准均值与动态范围并不一致。同时，由于 LR-ASD 的网络前端将共享混音 MFCC 与单张人脸特征共同输入后端，当非说话听众存在微笑、点头或轻微口型变化时，仍会被共享语音激活出偏高分值——例如在真实对话 \texttt{demo\_et\_01} 中，情绪活跃的听众 A 在 B 发言时段（\texttt{t\_004}, \texttt{t\_008}）仍录得 $+1.04\sim +1.47$ 的正类 logit。
+    \item \emph{听众静止空镜循环伪影：}在早期构建受控分屏双人基准时，为了不让非说话时段人物画面僵硬，最初尝试从单人素材中截取 15 帧低能量窗口做往复循环（ping-pong）。结果在开发集 \texttt{dev\_02} 联调时，观察到说话人 B 静默期的 LR-ASD 均值（$+2.66$）反而高于实际说话期（$+1.34$，分差 $-1.32$），且同步互相关被拉偏至 $-0.40\text{ s}$。溯源确认，所选 15 帧片段包含微弱闭口—微张动作，15 帧往复循环（每周期 28 帧）恰在 25~fps 下形成了约 0.89~Hz 的周期性虚假口型震荡，被 LR-ASD 误判为活跃说话人。
+  \end{itemize}
+
+  \item \textbf{直接固定融合在视觉失真下的反噬与同步估计耦合偏差：}
+  \begin{itemize}
+    \item \emph{轮次边界纠偏潜力的同时存在失同步退化风险：}在 22.4~s 样片的首个转场单元 \texttt{u\_0005 [5.12, 5.28)}（“因为跟”，真值为说话人 A 尾音）上，\texttt{pyannote} 提前在 4.92~s 处切分导致纯音频错判给 B，而 LR-ASD 给出清晰区分（sigmoid 后 A 为 0.8727、B 为 0.6017），证实视觉辅佐具备纠偏价值。但一旦在开发集和真实对话施加音画偏移或局部人脸遮挡，按固定权重 $w_{\mathrm{fixed}}=0.55$ 融合就会被延迟或缺失的嘴部特征误导，把原本正确的音频判断翻转出错。
+    \item \emph{同步估计器自身的信号耦合问题：}若直接用 LR-ASD 得分与语音做相关来检测音画是否同步，因 LR-ASD 内部已经耦合了音频信息而失去独立性；若采用纯粹嘴部运动与语音包络互相关，早期探索中发现采用 $(0.8, 5.0)\text{ Hz}$ 调制频带在真实对话偏移时容易被 $-0.80\text{ s}$ 处音节周期旁瓣抢峰，而若试图混入 \texttt{pyannote} 说话人开关信号（混合权重 $\alpha_{\mathrm{sync}}=0.8$）辅助对齐，由于声学切分本身存在转场时延，反而把全部样本的延迟估计整体左偏约 0.20~s。
+  \end{itemize}
+
+  \item \textbf{身份映射防泄漏约束与单一指标的评测盲区：}
+  \begin{itemize}
+    \item \emph{开场校准的边界与信息泄漏风险：}将 \texttt{pyannote} 产生的匿名簇编号（如 \texttt{SPEAKER\_00/01}）绑定到画面左右人物 A/B 时，若允许使用测试段信息做事后对齐，实质上构成标签泄漏。
+    \item \emph{排列不变指标无法揭示“整体贴反”灾难：}按 MISP 范式计算的最小排列字错误率（cpCER）会自动选取 $A\leftrightarrow B$ 中的较优排列。在 32.4~s 野生网播短片（\texttt{ext\_02}）的初步测试中发现，当短片开场校准稍有偏移或聚类坍缩为单簇时，整段字幕左右标签可能全员贴反，此时从视觉和观众阅读角度已是 0\% 正确的完全错误，但 cpCER 依然维持恒定不变，暴露出仅用 cpCER 评估双人访谈字幕的严重盲区。
+  \end{itemize}
+\end{enumerate}
+
+% ============================================================
+\section{针对性系统修改与动态门控改进}
+% ============================================================
+
+针对第 2.2 节探索中发现的四类核心问题，本节从工程链路修复、数据与特征解耦、无监督校准与独立同步自检，以及三因子动态门控机制四个层面展开系统修改与算法改进，并在开发集上完成了严格核验与参数冻结。
+
+\subsection{工程链路修复、特征解耦缓存与静音空镜改进}
+
+\begin{enumerate}
+  \item \textbf{跨库导入隔离与上游修复：}在封装模块 \texttt{src/voice\_final/asd\_lrasd.py} 中实现受控导入上下文，先暂存并清理冲突的 \texttt{sys.modules['model']} 与 \texttt{nagisa} 路径，切换至 \texttt{LR-ASD} 目录加载 \texttt{S3FDNet} 与 \texttt{ASD} 后恢复现场，在不改写第三方库源码的前提下消除包名碰撞；重写安全的整型 NMS 函数替代废弃的 \texttt{np.int}，显式传入 \texttt{weights\_only=False} 加载权重；修正 \texttt{video\_feat\_arr.shape[0] / 25.0} 帧率换算缺陷，并去除 5 帧移动平均和 1 位小数取整，保留逐帧原始未平滑 logit。
+  \item \textbf{流式视频读写与模态解耦缓存：}全面重写数据构建与干扰生成器，采用逐帧迭代管道直接向 \texttt{ffmpeg rawvideo} 推流，将长视频处理的内存峰值控制在 200~MB 以内；同时将视频侧高耗时的“S3FD 人脸追踪 + $112\times 112$ 灰度人脸块缓存”与可复用于多路加噪音频的“LR-ASD 跨模态打分”解耦为两步。在 \texttt{dev\_01} 与 \texttt{dev\_02} 共 4,338 帧上验证解耦版与耦合原版严格等价：帧数 4,338/4,338 完全对齐，平均绝对差仅 $3.33\times 10^{-4}$（最大绝对差 $2.1\times 10^{-3}$，系 Blackwell GPU 浮点调度差异），皮尔逊相关系数高达 $r = 0.99999998$。
+  \item \textbf{单帧静音闭口静止帧空镜重建：}废除 15 帧往复循环方案，改为在每段朗读素材中结合局部 5 帧最低音频 RMS 能量、局部 3 帧最小嘴部 ROI 帧间像素差，以及句首/句尾闭口先验，精确挑选单帧静音闭口静止帧作为听众空镜。重建全量受控数据集后，\texttt{dev\_02} 说话人 B 的动静 LR-ASD 分差由 $-1.32$ 彻底扭转为 $+4.91$（说话人 A 为 $+5.53$），从根源上消除了合成基准的视觉伪影。
+\end{enumerate}
+
+\subsection{防泄漏开场身份校准、纯音频基线与无监督分面归一化}
+
+\textbf{防泄漏开场身份校准：}在每段双人对话起始均保留独立的开场校准时段 $[0, t_{\mathrm{calib}})$（所有评测指标均不计入该区间）。身份映射构造器在代码层面施加硬性边界检查：所有参与映射计算的参考轮次必须同时满足校准标记为真且结束时间 $t_{\mathrm{end}} \le t_{\mathrm{calib}} + 10^{-3}\text{ s}$，否则直接抛出 \texttt{ValueError} 拒绝运行。据此在 $[0, t_{\mathrm{calib}})$ 内统计 \texttt{pyannote} 匿名说话人簇与左右人物（A/B）的区间重叠矩阵，求取最大匹配映射，并将同一侧全部因遮挡断裂的追踪轨迹分支（\texttt{median\_cx\_norm} $<0.5\to A$，否则 $\to B$）完整保留在身份映射表中。
+
+\textbf{纯音频基线（\texttt{pure\_audio}）：}对于经过汉字级对齐并聚合得到的第 $u$ 个字幕单元 $[t_s, t_e)$（时长 $\Delta_u = t_e - t_s$），优先基于 \texttt{pyannote} 的互斥轨道（缺失时回退标准轨道）统计映射至左右身份 $d\in\{A, B\}$ 的归一化时间重叠占比 $\mathrm{ov}_d(u)\in[0,1]$；同时利用标准轨道统计双人重叠时段在该单元内的交叠占比 $\rho_{\mathrm{ov}}(u)\in[0,1]$。为避免强行指派空镜或平手片段，当 $\max(\mathrm{ov}_A(u), \mathrm{ov}_B(u)) < 10^{-4}$ 或 $|\mathrm{ov}_A(u) - \mathrm{ov}_B(u)| < 10^{-4}$ 时，系统显式输出未知标签 \texttt{UNK} 并记录原因（\texttt{no\_audio\_overlap} 或 \texttt{audio\_tie}）。
+
+\textbf{无监督分面归一化与固定权重融合（\texttt{fixed\_fusion}）：}针对 LR-ASD 原始 logit 跨人脸尺度失配的问题，对每个固定身份 $d\in\{A, B\}$ 在全片所有可见帧上的原始打分 $s_d(t)$ 统计无监督 10\% 与 90\% 分位数 $(p_{10,d}, p_{90,d})$，建立对称中心化与尺度归一化：
 \begin{equation}
-  \mathrm{av}_A(u) = \sigma\!\Bigl(\tau_{\mathrm{av}}\bigl(\bar{z}_A(u) - \bar{z}_B(u)\bigr)\Bigr),\quad
+  \mu_d = \frac{p_{10,d} + p_{90,d}}{2}, \qquad
+  \sigma_d = \max\!\left(0.5,\; \frac{p_{90,d} - p_{10,d}}{2}\right), \qquad
+  z_d(t) = \frac{s_d(t) - \mu_d}{\sigma_d}.
+\end{equation}
+对于字幕单元 $[t_s, t_e)$（前后各扩展 $\Delta_{\mathrm{pad}}=0.02\text{ s}$），分别取可见帧的均值 $\bar{z}_A(u)$ 与 $\bar{z}_B(u)$。当双脸均可见时，通过相对差值对比映射到概率空间（单脸可见时采用单侧 Sigmoid）：
+\begin{equation}
+  \mathrm{av}_A(u) = \sigma\!\Bigl(\tau_{\mathrm{av}}\bigl(\bar{z}_A(u) - \bar{z}_B(u)\bigr)\Bigr), \qquad
   \mathrm{av}_B(u) = 1 - \mathrm{av}_A(u),
 \end{equation}
-其中 $\sigma(\cdot)$ 为 Sigmoid 函数。在开发集同步条件下网格搜索确定温度系数 $\tau_{\mathrm{av}}=1.2$ 及固定融合权重 $w_{\mathrm{fixed}}=0.55$。
+其中 $\sigma(x)=(1+e^{-x})^{-1}$。固定权重融合基线直接在所有具备有效人脸的单元上采用恒定权重 $w_{\mathrm{fixed}}$ 进行线性加权：$S_d^{\mathrm{fixed}}(u) = (1 - w_{\mathrm{fixed}})\mathrm{ov}_d(u) + w_{\mathrm{fixed}}\mathrm{av}_d(u)$。
 
-\subsection{独立音画同步自检与动态门控机制}
-若直接使用音视频活跃说话人模型的输出判断是否失同步，会因模型内部已耦合音频特征而产生偏差。为此，本文构造了独立于活跃说话人模型的同步估计器：提取 300--3400 Hz 语音对数能量包络的 0.3--4.0 Hz 调制带信号，以及双脸嘴部区域帧间像素差归一化活动度的同频带信号，在 16.0 s 滑窗（步长 1.0 s）内计算滞后范围 $[-1.4, +1.4]\text{ s}$ 的归一化互相关，得到峰值相对延迟 $\hat{\delta}$ 与零延迟同步置信度 $c_{\mathrm{sync}}(u)\in[0,1]$（相关性阈值 $\mathrm{corr}_{\min}=0.04, \mathrm{corr}_{\mathrm{full}}=0.14$，零延迟容差 $\delta_{\mathrm{tol}}=0.16\text{ s}, \sigma_\delta=0.18\text{ s}$）。
+\subsection{独立音画同步自检与三因子动态门控机制}
 
-\textbf{可见度与音频不确定度门控：}当某帧人脸漏检或嘴部区域像素标准差低于 5.0（纯色遮挡）时，该帧记为不可见；单元级双脸可见度取 $v(u)=\min(v_A(u), v_B(u))$。音频归属不确定度综合左右重叠分差、覆盖缺失与交叠率定义为：
+为了彻底消除与 LR-ASD 或 \texttt{pyannote} 开关边界耦合产生的偏差，本作业构建了一套完全独立于活跃说话人模型与说话人日志的轻量级音画同步自检器，并据此设计了三因子动态门控机制。
+
+\textbf{1. 独立语音频带包络与嘴部像素运动提取：}
+音频侧对 16~kHz 语音施加 300--3400~Hz 四阶零相移 Butterworth 带通滤波，以 25~fps 对齐窗口（中心 $\pm 30\text{ ms}$）计算均方根能量 $\mathrm{RMS}[t]$，取第 15 百分位数作噪声基底归一化，并提取 0.3--4.0~Hz（三阶带通）音节调制包络 $a[t]$：
 \begin{equation}
-  u_{\mathrm{audio}}(u) = \mathrm{clip}\Bigl(u_{\mathrm{base}} + (1 - u_{\mathrm{base}})\max\bigl(1 - |\mathrm{ov}_A - \mathrm{ov}_B|,\; 1 - (\mathrm{ov}_A + \mathrm{ov}_B),\; \rho_{\mathrm{ov}}\bigr),\; 0,\; 1\Bigr).
+  e_{\log}[t] = \ln\!\left(1 + \frac{\mathrm{RMS}[t]}{\max(p_{15}(\mathrm{RMS}),\, 10^{-5})}\right), \qquad
+  a[t] = \mathrm{Bandpass}_{[0.3,\, 4.0]\text{ Hz}}\bigl(e_{\log}[t]\bigr),
+\end{equation}
+同时定义语音活跃掩码为 $\mathrm{RMS}[t] > p_{25} + 0.20\,(p_{90} - p_{25})$。
+
+视觉侧完全不依赖 LR-ASD 打分，直接基于 S3FD 人脸框 $(x_1, y_1, x_2, y_2)$ 截取嘴部局部区域（横向 $[0.22, 0.78]$、纵向 $[0.58, 0.92]$），缩放至 $48\times 32$ 灰度块 $P_d[t]$。当嘴部区域像素标准差 $\mathrm{std}(P_d[t]) < 5.0$（如纯色遮挡）或人脸框丢失时，记该帧不可见（$\mathrm{vis}_d[t]=0$）；有效帧做局部亮度—对比度归一化并抑制极端低对比度噪声放大，在相邻帧人脸中心位移未超阈值的条件下计算平均绝对帧差运动度 $m_d[t]$，再以各人脸自身第 90 百分位数做无监督尺度对齐并取双脸最大包络，同样做 0.3--4.0~Hz 带通滤波得到视觉唇动调制信号 $v[t]$：
+\begin{equation}
+  \hat{P}_d[t] = \frac{P_d[t] - \bar{P}_d[t]}{\max(\mathrm{std}(P_d[t]),\, 12.0)}, \qquad
+  m_d[t] = \frac{1}{48\times 32}\bigl\|\hat{P}_d[t] - \hat{P}_d[t-1]\bigr\|_1,
+\end{equation}
+\begin{equation}
+  \tilde{m}_d[t] = \mathrm{clip}\!\left(\frac{m_d[t]}{\max(p_{90}(m_d),\, 10^{-4})},\; 0,\; 2.5\right), \qquad
+  v[t] = \mathrm{Bandpass}_{[0.3,\, 4.0]\text{ Hz}}\Bigl(\max\bigl(\tilde{m}_A[t],\, \tilde{m}_B[t]\bigr)\Bigr).
+\end{equation}
+
+\textbf{2. 滑窗归一化互相关与四因子同步置信度：}
+在宽度 $W=16.0\text{ s}$、步长 $1.0\text{ s}$ 的滑动窗口 $w$ 内，枚举帧偏移 $k\in[-35, +35]$（对应相对延迟 $\delta = k/25 \in [-1.4, +1.4]\text{ s}$，按视频滞后为正、超前为负约定），在语音帧与有效视觉帧均存在的索引集合上计算带掩码皮尔逊互相关：
+\begin{equation}
+  r_w(\delta) = \mathrm{Corr}_{t\in w\,\cap\,\mathcal{M}_{\mathrm{val}}(k)}\bigl(a[t],\, v[t+k]\bigr).
+\end{equation}
+令零延迟容差带内最大相关为 $r_0(w) = \max_{|\delta|\le \delta_{\mathrm{tol}}} r_w(\delta)$，全局峰值相关为 $r_{\mathrm{peak}}(w) = \max_{\delta} r_w(\delta)$，峰值延迟为 $\hat{\delta}(w) = \arg\max_{\delta} r_w(\delta)$。引入四个连续平滑因子共同构建窗口同步置信度：
+\begin{align}
+  s_{\mathrm{lag}}(w) &= \exp\!\left(-\left(\frac{\max(0,\, |\hat{\delta}(w)| - \delta_{\mathrm{tol}})}{\sigma_\delta}\right)^{\!2}\right), &
+  s_{\mathrm{corr}}(w) &= \mathrm{clip}\!\left(\frac{r_0(w) - \mathrm{corr}_{\min}}{\mathrm{corr}_{\mathrm{full}} - \mathrm{corr}_{\min}},\; 0,\; 1\right), \\
+  s_{\mathrm{ratio}}(w) &= \mathrm{clip}\!\left(\frac{r_0(w)}{\max(r_{\mathrm{peak}}(w),\, 10^{-6})},\; 0,\; 1\right), &
+  g_{\mathrm{act}}(w) &= \mathrm{clip}\!\left(\frac{\rho_{\mathrm{act}}(w)}{\rho_{\mathrm{act,min}}},\, 0,\, 1\right)\cdot\mathrm{clip}\!\left(\frac{\rho_{\mathrm{val}}(w)}{\rho_{\mathrm{val,min}}},\, 0,\, 1\right),
+\end{align}
+\begin{equation}
+  c_{\mathrm{sync}}(w) = \mathrm{clip}\Bigl(g_{\mathrm{act}}(w)\cdot s_{\mathrm{corr}}(w)\cdot s_{\mathrm{lag}}(w)\cdot s_{\mathrm{ratio}}(w),\; 0,\; 1\Bigr),
+\end{equation}
+其中 $\rho_{\mathrm{act}}(w)$ 与 $\rho_{\mathrm{val}}(w)$ 分别为窗口内的活跃语音帧占比与有效视觉帧占比（下限阈值 $\rho_{\mathrm{act,min}}=0.15, \rho_{\mathrm{val,min}}=0.30$）。对于字幕单元 $u$，依据其中点 $t_{\mathrm{mid}}=\tfrac{1}{2}(t_s+t_e)$ 落入的所有滑窗，按距窗心的线性三角权重平滑插值得到单元级同步置信度 $c_{\mathrm{sync}}(u)$。
+
+\textbf{3. 双脸可见度、音频不确定度与动态融合：}
+由于相对对比打分要求同时比较左右双脸嘴动，单元级双脸可见度定义为二者可见帧比例的最小值：$v(u) = \min\bigl(\bar{\mathrm{vis}}_A(u),\, \bar{\mathrm{vis}}_B(u)\bigr)$；只要任意一侧在整单元内被遮挡或漏检，即有 $v(u)=0$。音频归属不确定度综合左右切分重叠差值、覆盖缺失、双人交叠率以及转场边界距离定义如下：
+\begin{equation}
+  u_{\mathrm{audio}}(u) = \mathrm{clip}\Bigl(u_{\mathrm{base}} + (1 - u_{\mathrm{base}})\max\bigl(1 - |\mathrm{ov}_A - \mathrm{ov}_B|,\; 1 - (\mathrm{ov}_A + \mathrm{ov}_B),\; \rho_{\mathrm{ov}},\; \alpha_{\mathrm{bnd}} e^{-\Delta t_{\mathrm{sw}}/\tau_{\mathrm{bnd}}}\bigr),\; 0,\; 1\Bigr).
 \end{equation}
 据此，动态视觉融合权重与最终单元归属得分为：
 \begin{equation}
-  w_{\mathrm{av}}(u) = \mathrm{clip}\bigl(w_{\max} \cdot v(u) \cdot c_{\mathrm{sync}}(u) \cdot u_{\mathrm{audio}}(u),\; 0,\; 1\bigr), \quad
+  w_{\mathrm{av}}(u) = \mathrm{clip}\bigl(w_{\max} \cdot v(u) \cdot c_{\mathrm{sync}}(u) \cdot u_{\mathrm{audio}}(u),\; 0,\; 1\bigr), \qquad
   S_d(u) = \bigl(1 - w_{\mathrm{av}}(u)\bigr)\mathrm{ov}_d(u) + w_{\mathrm{av}}(u)\mathrm{av}_d(u).
 \end{equation}
-当 $w_{\mathrm{av}}(u)=0$ 时，系统精确返回纯音频归属结果，实现无损回退。在开发集全部受控条件下以兼顾同步增效与零受扰退化为目标，最终冻结超参数为 $w_{\max}=0.70, u_{\mathrm{base}}=0.70$。图~\ref{fig:timeline} 展示了开发集某同性别对话样本上的时间线响应：在人工施加 +0.5 s 音画偏移与局部人脸遮挡时，独立同步器准确检出延迟峰，动态视觉权重迅速下降至 0 并稳定回退至纯音频基线。
+当 $v(u)=0$、$w_{\max}=0$ 或 $w_{\mathrm{av}}(u)<10^{-6}$ 时，系统显式置 $w_{\mathrm{av}}(u)=0$ 并记录回退原因（如 \texttt{face\_occluded\_or\_missing}、\texttt{av\_desync\_or\_low\_activity} 或 \texttt{no\_video\_or\_faces}），此时 $S_d(u)=\mathrm{ov}_d(u)$ 且沿用与纯音频完全相同的 \texttt{UNK} 判定规则，从数学上严格保证“无损回退”。
+
+\subsection{开发集五项强制核验、三阶段调参冻结与时间线诊断}
+
+在进入任何测试集和外部数据集评测之前，我们严格限定仅在独立开发集（\texttt{dev\_01} 与 \texttt{dev\_02}）上完成模块有效性核验与超参数冻结。首先执行了五项工程强制单元测试（结果全部通过，\texttt{5/5 PASS}）：
+\begin{enumerate}
+  \item \emph{同源一致与音频不变性：}验证 \texttt{dev\_01} 在干净和 5~dB 加噪条件下，三种策略消费的字幕单元、参考字数、CER 及开场身份映射 100\% 一致，且 \texttt{pure\_audio} 在偏移与遮挡下输出零漂移。
+  \item \emph{空模态与零权重精确回退：}验证在仅音频、空人脸轨迹、全帧不可见以及 $w_{\max}=0$ 四种退化输入下，动态融合 47/47 单元决策与纯音频逐一相同且 $w_{\mathrm{av}}=0$。
+  \item \emph{偏移检出与遮挡窗回退：}在 \texttt{dev\_01}（clean 测算延迟 $+0.04\text{ s}$，$c_{\mathrm{sync}}=1.00$，均权 0.4043）和 \texttt{dev\_02}（clean 测算延迟 $-0.08\text{ s}$，$c_{\mathrm{sync}}=0.6491$，均权 0.3572）的 $\pm 0.5 / \pm 1.0\text{ s}$ 人工偏移上，独立同步器全部准确测出同号同量级滞后并将均权压低至 $0.0040$--$0.0950$；双方 \texttt{occlude\_A} 各自落入遮挡窗的 6 个单元均 100\% 触发 \texttt{face\_occluded\_or\_missing} 回退。
+  \item \emph{边界状态安全处理：}验证无语音轨输出 3/3 \texttt{UNK}，50/50 平手交叠输出 \texttt{UNK}，第三位未知说话人标为 \texttt{UNK}，且 50\% 随机丢帧下动态均权由 0.4043 平滑减半至 0.2020。
+  \item \emph{防泄漏与排列灵敏度检查：}向校准器传入越界或非校准轮次均正确抛出 \texttt{ValueError}；对 \texttt{dev\_01 clean} 全体 A/B 预测对调后，cpCER 保持 2.15\%（差值 0.0）而字级固定身份贴对率由 100.0\% 跌至 0.0\%。
+\end{enumerate}
+
+随后在开发集全部 26 组条件上采用三阶段顺序网格搜索并冻结超参数（配置文件 \texttt{configs/fusion\_v1.yaml}）：阶段 A 在同步与偏移分离目标上确定同步参数（$W=16.0\text{ s}$，调制带 $0.3\text{--}4.0\text{ Hz}$，$\mathrm{corr}_{\min}=0.04, \mathrm{corr}_{\mathrm{full}}=0.14, \delta_{\mathrm{tol}}=0.16\text{ s}, \sigma_\delta=0.18\text{ s}$，完全独立 $\alpha_{\mathrm{sync}}=1.0$）；阶段 B 在同步开发条件上选定相对对比映射（$\tau_{\mathrm{av}}=1.2$）与固定权重 $w_{\mathrm{fixed}}=0.55$；阶段 C 在全部开发条件上以兼顾同步纠偏与零干扰退化为目标，冻结 $w_{\max}=0.70, u_{\mathrm{base}}=0.70, \tau_{\mathrm{bnd}}=0.40\text{ s}, \alpha_{\mathrm{bnd}}=0.0$。表~\ref{tab:dev_summary} 给出了冻结后开发集各条件组的均值对照：
+
+\begin{table}[t]
+  \centering
+  \caption{开发集（\texttt{dev\_01 + dev\_02}，冻结配置）三策略同类条件均值对照汇总}
+  \label{tab:dev_summary}
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabularx}{\linewidth}{@{}Ycccccc@{}}
+    \toprule
+    开发集条件组（条件观测数） & 策略 & CER & cpCER & 字级贴对率 & 轮次贴对率 & 平均 $w_{\mathrm{av}}$ \\
+    \midrule
+    同步组（clean/10/5/0 dB, $n=8$） & 纯音频基线 & 19.91\% & 23.77\% & 99.15\% & 96.43\% & 0.000 \\
+    同步组（clean/10/5/0 dB, $n=8$） & 固定融合 ($w=0.55$) & 19.91\% & \textbf{22.83\%} & \textbf{100.0\%} & \textbf{98.21\%} & 0.550 \\
+    同步组（clean/10/5/0 dB, $n=8$） & 动态门控融合 & 19.91\% & \textbf{22.83\%} & \textbf{100.0\%} & \textbf{98.21\%} & 0.352 \\
+    \midrule
+    同步加噪组（10/5/0 dB, $n=6$） & 纯音频基线 & 25.58\% & 30.23\% & 98.87\% & 95.24\% & 0.000 \\
+    同步加噪组（10/5/0 dB, $n=6$） & 固定融合 ($w=0.55$) & 25.58\% & \textbf{28.97\%} & \textbf{100.0\%} & \textbf{97.62\%} & 0.550 \\
+    同步加噪组（10/5/0 dB, $n=6$） & 动态门控融合 & 25.58\% & \textbf{28.97\%} & \textbf{100.0\%} & \textbf{97.62\%} & 0.342 \\
+    \midrule
+    视频受扰与组合组（$n=18$） & 纯音频基线 & 6.69\% & 8.88\% & 100.0\% & 100.0\% & 0.000 \\
+    视频受扰与组合组（$n=18$） & 固定融合 ($w=0.55$) & 6.69\% & 9.52\% (+0.64) & 100.0\% & 100.0\% & 0.550 \\
+    视频受扰与组合组（$n=18$） & 动态门控融合 & 6.69\% & \textbf{8.68\% ($-$0.20)} & 100.0\% & 100.0\% & 0.118 \\
+    \midrule
+    开发集全条件汇总（$n=26$） & 纯音频基线 & 10.76\% & 13.46\% & 99.74\% & 98.90\% & 0.000 \\
+    开发集全条件汇总（$n=26$） & 固定融合 ($w=0.55$) & 10.76\% & 13.62\% (+0.16) & 100.0\% & 99.45\% & 0.550 \\
+    开发集全条件汇总（$n=26$） & 动态门控融合 & 10.76\% & \textbf{13.03\% ($-$0.43)} & \textbf{100.0\%} & \textbf{99.45\%} & 0.190 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+从表~\ref{tab:dev_summary} 可见，在声学混淆度更高的开发样本 \texttt{dev\_02}（高混淆压力配对）上，纯音频在 0~dB 噪声下轮次贴对率跌至 71.43\%，同步引入视觉后恢复至 85.71\%（10~dB 与 5~dB 组 cpCER 分别由 27.58\%/41.21\% 降至 23.94\%/37.58\%）。但在偏移与遮挡条件下，固定融合平均退化 $+0.64\text{ pp}$（例如 \texttt{dev\_02} 的 \texttt{5dB+occlude\_A} 由 41.21\% 恶化至 43.94\%），而动态门控既消除了全部干扰退化，又在非遮挡时段保留视觉纠偏增益将组合组均值降到 8.68\%，在开发集全条件上取得三策略最优（13.03\%）。
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=0.95\linewidth]{figures/fig2_timeline.png}
-  \caption{开发集同性别对话样本的动态门控时间线诊断图。独立嘴部运动互相关在人工偏移区间准确检出滞后峰，动态视觉权重 $w_{\mathrm{av}}$ 在偏移与遮挡时段自动压低至 0 并回退至纯音频基线。}
+  \caption{开发集高混淆压力样本 \texttt{dev\_02} 的动态门控全流程时间线诊断图。自上而下依次展示：（1）波形幅度与 17.92~s 校准/评测分界线；（2）$p_{10}/p_{90}$ 归一化后的左右脸 LR-ASD 得分交替轨迹；（3）三种条件下的动态视觉权重 $w_{\mathrm{av}}$ 曲线及紫色遮挡时段精准归零响应；（4）参考真值 GT 与三种策略的逐单元归属色带；（5）独立嘴部运动—语音包络互相关滞后曲线与绿色零延迟容差带。}
   \label{fig:timeline}
 \end{figure}
 
-\section{实验设计与评测协议}
+为直观核查系统内部各模块在时域上的协同行为，图~\ref{fig:timeline} 绘制了开发集 \texttt{dev\_02} 上五个同步对齐的诊断子图：
+\begin{itemize}
+  \item \textbf{顶部第 1 与第 2 子图（输入波形与归一化视觉轨迹）：}第 1 子图垂直虚线标出 17.92~s 开场校准与正式评测边界；第 2 子图显示经过 $p_{10}/p_{90}$ 分面归一化后，左脸（蓝线 $z_A$）与右脸（橙线 $z_B$）的 LR-ASD 得分随说话人轮次交替呈现出清晰且量纲对称的波峰波谷，静默空镜伪影彻底消失。
+  \item \textbf{第 3 子图（动态权重 $w_{\mathrm{av}}$ 的条件响应）：}绿色实线（\texttt{snr\_0db} 同步）在保持正常对话同步时维持均权 0.362，并在音频不确定度升高区间自适应抬升权重；红色虚线（$+0.5\text{ s}$ 音画偏移）整段受到强烈抑制（均权压至 0.095）；紫色三角线（\texttt{occlude\_A}）在两条淡紫色阴影标注的左脸遮挡窗口内（约 18--27~s 与 51--58~s）权重瞬间精确跌零，而在未遮挡时段正常恢复视觉辅助（均权 0.286）。
+  \item \textbf{第 4 子图（逐单元归属色带对比）：}对照 GT 与 \texttt{pyannote} 互斥区间色带可见，纯音频基线在约 93~s 附近仍存在短时误切，经动态融合与固定融合均成功修正；且三种策略的文本区间起止边界完全对齐。
+  \item \textbf{底部第 5 子图（独立嘴部运动互相关滞后曲线）：}浅绿色阴影带标示 $[-0.16, +0.16]\text{ s}$ 零延迟容差区。干净同步曲线（绿实线）在 $-0.08\text{ s}$ 处形成落于容差带内的显著主峰（$c_{\mathrm{sync}}=0.65$）；而施加 $-0.5\text{ s}$ 画面提前（蓝虚线）、$+0.5\text{ s}$ 画面滞后（红点划线）与 $+1.0\text{ s}$ 画面滞后（紫点线）后，主峰分别清晰左移至 $-0.72\text{ s}$、右移至 $+0.40\text{ s}$ 与 $+0.84\text{ s}$，全部落在零延迟容差带之外，使 $c_{\mathrm{sync}}$ 迅速跌至 $0.00\text{--}0.06$，验证了独立同步自检器的方向灵敏度与峰值区分度。
+\end{itemize}
+
+% ============================================================
+\section{实验设计与评测指标体系}
+% ============================================================
 
 \subsection{双层中文基准与英文对照数据集}
-为兼顾变量可控性与真实场景代表性，实验采用双层中文数据与单层英文对照的设计（表~\ref{tab:datasets}），全部素材均来自公开发布的学术数据集并遵循相应许可协议：
-\begin{itemize}
-  \item \textbf{受控双人消融基准（Chinese-LiPS + MUSAN）：}参考语音分离领域双人混音基准范式，利用 Chinese-LiPS~\cite{chineselips} 单人朗读音视频构建包含交替发言与受控重叠的双人分屏对话流，共涉及 11 位说话人，在开发集（2 段，含男女与男男组合）与测试集（3 段，5 位未见说话人，含男女与女女组合）间保持说话人严格互斥。非说话时段采用经能量与嘴部帧差筛选的静音闭口静止帧，消除静止空镜的假性嘴动干扰。环境背景噪声取自 MUSAN 持续背景噪声子集，跨划分互不重叠。
-  \item \textbf{真实双人对话与跨域网播验证（EmotionTalk 与 TalkVid）：}选取 EmotionTalk~\cite{chineselips} 同房间对向双机位录制的真实中文互动对话（2 段外部验证样本与 1 段展示样片），保留自然问答、情绪波动与真实打断重叠，并将双人脸眼线对齐至统一高度以贴近真实访谈构图；另选 2 段 TalkVid 中文网播短片检验网络野生视频域的泛化边界。上述真实与跨域数据均不参与任何调参。
-  \item \textbf{英文端到端 AVSR 对照集（LRS3/MuAViC）：}从官方测试集 1,321 条片段中按固定随机种子并按源视频去重抽样 160 条独立片段（共 1,268 个规范化英文参考词，总语音时长 380.8 s），排除官方示例所属讲者视频，用于开展 7 条件配对实验。
-\end{itemize}
+
+为了兼顾“单变量因果可控性”与“真实面对面互动自然度”，同时避免受限语料获取延迟，中文实验采用基于公开学术数据集的双层评测设计，并配套一层英文端到端 AVSR 对照集合（各集合规模与职责见表~\ref{tab:datasets}）：
+
+\begin{enumerate}
+  \item \textbf{第一层：受控分屏合成基准（Chinese-LiPS~\cite{chineselips} + MUSAN~\cite{musan}）：}参照语音分离与混音评测的标准研究范式，从 \texttt{BAAI/Chinese-LiPS} 验证集提取 1,959 条单人朗读正面人脸视频与 48~kHz 语音（含人工校验逐字中文转写），利用 S3FD 居中裁剪双人 $640\times 720$ 半幅并合成为 $1280\times 720$、25~fps 的双人交替与受控重叠对话流。全集共涉 11 位说话人，在开发集（2 段，仅用于调参冻结）、测试集（3 段，共 5 位未见说话人）与演示片之间保持\textbf{说话人严格互斥}。为测试声学特征接近条件下的音频分辨极限，在开发集（\texttt{dev\_02}）与测试集（\texttt{test\_02}）中各编排了一组声纹特征更相近、混淆难度更高的高压力说话人配对（如相同性别配对），作为增强任务难度的压力干扰项；其余片段采用声学区分度常规的跨性别配对。非说话时段采用第 3.1 节筛选的单帧静音闭口静止帧，环境背景噪声取自 \texttt{MUSAN free-sound} 持续背景噪声子集，按数据划分互不重叠使用。
+  \item \textbf{第二层：真实中文互动对话与跨域网播验证（EmotionTalk~\cite{emotiontalk} 与 TalkVid~\cite{talkvid}）：}在 Hugging Face 签署许可协议后，通过流式 \texttt{tarfile} 仅拉取约 85~MB 目标索引与媒体（避免下载 36~GB 全集），抽取同房间对向双机位录制的真实中文互动对话 \texttt{BAAI/Emotiontalk}（2 段零调参外部验证集 \texttt{et\_real\_01/02} 与 1 段课堂演示主样片 \texttt{demo\_et\_01}），保留原始实时问答时间轴、情绪起伏与真实打断重叠，并将双方眼线高度统一对齐至 36\% 画幅高度以贴近面对面访谈构图。另选取 2 段 \texttt{FreedomIntelligence/TalkVid} 中文野生网播短片（4 位未见说话人）考察复杂网络短视频域的边界稳健性。第二层与跨域集\textbf{均不参与任何调参}。
+  \item \textbf{英文端到端 AVSR 对照集（LRS3/MuAViC~\cite{whisperflamingo}）：}从官方 MuAViC 英文测试集 1,321 条片段中，按固定随机种子 3407 并按 TED/TEDx 源视频去重抽样 160 条独立片段（共 1,268 个规范化英文参考词，总语音时长 380.8~s），严格排除官方演示讲者所属视频，并保留官方 5.36~s 示例（\texttt{0gks6ceq4eQ/00007}）用于链路冒烟与基准验证。
+\end{enumerate}
 
 \begin{table}[t]
   \centering
@@ -170,57 +334,113 @@
   \label{tab:datasets}
   \footnotesize
   \setlength{\tabcolsep}{4pt}
-  \begin{tabularx}{\linewidth}{@{}L{2.7cm}L{3.15cm}ccL{3.05cm}Y@{}}
+  \begin{tabularx}{\linewidth}{@{}L{2.7cm}L{3.0cm}ccL{3.15cm}Y@{}}
     \toprule
-    实验集合 & 数据来源 & 片段数 & 总时长 (s) & 评测规模 & 实验角色 \\
+    实验集合 & 数据来源 & 片段数 & 总时长 (s) & 评测规模（有效区间） & 实验角色 \\
     \midrule
-    受控基准开发集 & Chinese-LiPS & 2 & 225.2 & 902 参考字 & 仅用于超参数调优与冻结 \\
-    受控基准测试集 & Chinese-LiPS & 3 & 362.3 & 1,192 评测字 & 说话人互斥主对照评测 \\
-    真实双人对话集 & EmotionTalk & 2+1 & 275.0 & 652 评测字 + 展示样片 & 零调参真实对话外部验证 \\
-    跨域网播对话集 & TalkVid & 2 & 64.9 & 218 参考字 & 野生网播视频域边界测试 \\
+    受控基准开发集 & Chinese-LiPS & 2 & 225.2 & 902 参考字（749 有效） & 仅用于五项核验与参数冻结 \\
+    受控基准测试集 & Chinese-LiPS & 3 & 362.3 & 1,419 参考字（1,192 有效） & 说话人互斥主对照评测 \\
+    真实双人对话集 & EmotionTalk & 2+1 & 275.0 & 652 评测字 + 86.8 s 样片 & 零调参真实互动外部验证 \\
+    跨域网播对话集 & TalkVid & 2 & 64.9 & 218 参考字（144 有效） & 野生网播视频域边界测试 \\
     中文背景噪声源 & MUSAN free-sound & 12 条 & --- & 10 / 5 / 0 dB & 跨划分互斥环境加噪 \\
     英文 AVSR 测试集 & LRS3 / MuAViC & 160+1 & 386.2 & 1,268 英文词 & 7 条件配对 WER 对照 \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-\subsection{受控扰动与评测指标}
-对中文受控基准与外部对话集分别确定性构造 10 / 5 / 0 dB 环境加噪（实测信噪比误差为 0.000 dB、无削波）、$\pm 0.3 / \pm 0.5 / \pm 1.0\text{ s}$ 音画偏移、左脸发言时段纯色遮挡以及“5 dB 噪声 + 0.5 s 偏移”“5 dB 噪声 + 左脸遮挡”组合压力条件，公共有效评测区间均去除首尾 1.0 s 以避免截断边界效应。所有参数在开发集冻结后，在测试集与外部集上一次性评估。
+\subsection{受控扰动构造的数学定义与核验}
 
-中文主线联合使用四类指标：（1）前端字错误率（CER），反映规范化去标点后的纯转写精度；（2）多说话人最小排列字错误率（cpCER），含未知标签惩罚，综合衡量转写与归属质量；（3）固定身份字幕贴对率（字级与轮次级）及覆盖率，严格禁止 A/B 身份互换，直接评估字幕是否贴对左右人物（经全员身份对调检验，cpCER 保持不变而固定身份贴对率由 100\% 骤降至 0\%）；（4）双人重叠区间单独诊断其时长归属分布，不混入单说话人分母。英文对照实验报告微平均词错误率（WER）及基于 5,000 次按片段配对自助重采样（Bootstrap）的差值 95\% 置信区间。
+为在相同语料与参考标注下定量揭示声噪与视觉失真的因果影响，系统确定性地构造了三类可控扰动，并令全部公共有效评测区间统一去除首尾边界（$[t_{\mathrm{eval}}, D-1.0\text{ s}]$）：
 
-\section{中文双人归属转写实验与机理分析}
+\textbf{1. 活动语音段精确加噪与防削波控制：}
+给定干净语音序列 $x\in\mathbb{R}^N$ 与对应片段的参考发言掩码 $\mathcal{M}_{\mathrm{speech}}\subset\{1,\dots,N\}$，随机裁取并循环对齐的 MUSAN 噪声段为 $n\in\mathbb{R}^N$。仅在活动语音样本点上统计干净语音与噪声均方根幅度，按目标信噪比 $\mathrm{SNR}_{\mathrm{target}}\in\{10, 5, 0\}\text{ dB}$ 计算增益 $g_{\mathrm{noise}}$，并在峰值超过 $0.98$ 时施加全局防削波缩放系数 $s$：
+\begin{equation}
+  g_{\mathrm{noise}} = \frac{\sqrt{\frac{1}{|\mathcal{M}_{\mathrm{speech}}|}\sum_{t\in\mathcal{M}_{\mathrm{speech}}} x_t^2}}{\sqrt{\frac{1}{|\mathcal{M}_{\mathrm{speech}}|}\sum_{t\in\mathcal{M}_{\mathrm{speech}}} n_t^2}\cdot 10^{\mathrm{SNR}_{\mathrm{target}}/20}}, \qquad
+  s = \min\!\left(1.0,\; \frac{0.98}{\max_t |x_t + g_{\mathrm{noise}} n_t|}\right).
+\end{equation}
+最终输出混合波形 $y_t = s(x_t + g_{\mathrm{noise}}n_t)$，实测活动语音段信噪比为：
+\begin{equation}
+  \mathrm{SNR}_{\mathrm{meas}} = 10\log_{10}\!\left(\frac{\sum_{t\in\mathcal{M}_{\mathrm{speech}}}(s x_t)^2}{\sum_{t\in\mathcal{M}_{\mathrm{speech}}}(s g_{\mathrm{noise}} n_t)^2}\right).
+\end{equation}
+经全量自动化核验，全部音频扰动实测 $\mathrm{SNR}_{\mathrm{meas}}$ 与目标值误差均严格为 $0.0000\text{ dB}$，削波样本数为 0。
 
-\subsection{受控噪声与音画扰动对照实验}
-同源一致性核验确认，全部 26 组音频条件下三种策略的转写文本、时间戳与前端 CER 完全一致，且纯音频基线在所有视频偏移与遮挡条件下输出零漂移。表~\ref{tab:zh_main} 与图~\ref{fig:zh_test} 给出了冻结参数下测试集与外部集的微平均核心结果：
-\begin{itemize}
-  \item \textbf{同步带噪条件下的视觉归属增益：}在 Chinese-LiPS 测试集上，随着噪声增强至 0 dB，前端 CER 由 4.19\% 升至 23.83\%，纯音频基线的 cpCER 升至 32.97\%、字级固定身份贴对率降至 91.69\%（其中同性别女女对话样本在 0 dB 下纯音频贴对率跌至 75.3\%）。引入同步视觉后，固定权重融合将 0 dB cpCER 降低 2.94 个百分点至 30.03\%，字级贴对率提高 4.75 个百分点至 96.44\%（轮次贴对率恢复 100\%）；同步加噪三档汇总 cpCER 由 20.47\% 降至 18.48\%。动态门控融合在各同步噪声档同样维持正向改善，但改善幅度相对温和（其机理将在第~\ref{sec:ablation} 节定量剖析）。
-  \item \textbf{音画偏移与复合压力下的安全回退：}在测试集六档人工音画偏移下，独立嘴部运动互相关测得的平均峰值延迟分别为 $-0.93, -0.45, -0.25, +0.39, +0.59, +1.05\text{ s}$，与施加真值高度吻合，使偏移量不小于 0.3 s 时的动态视觉权重由同步时的 0.41 降至 0.001--0.064。在“5 dB 噪声 + 0.5 s 偏移”复合压力下，固定权重融合受错位唇形误导，cpCER 相对纯音频退化 +1.01 个百分点（15.10\% 升至 16.11\%），而动态门控准确检出 +0.59 s 滞后并将视觉权重压低至 0.021，实现了 0.00 个百分点退化的精准回退。
-\end{itemize}
+\textbf{2. 确定性音画帧偏移与局部纯色遮挡：}
+在帧率 $f_v=25\text{ fps}$ 下，对名义偏移量 $\Delta t\in\{\pm 0.3, \pm 0.5, \pm 1.0\}\text{ s}$ 计算整型移位帧数 $k = \mathrm{sgn}(\Delta t)\lfloor|\Delta t\cdot f_v| + 0.5\rfloor$（对应 $\pm 8, \pm 13, \pm 25$ 帧，正值表示画面滞后、负值表示画面超前），通过首尾帧复制边界填充保证音视频总长不变：
+\begin{equation}
+  V_{\mathrm{shifted}}[t] = V_{\mathrm{orig}}\bigl[\mathrm{clip}(t - k,\; 0,\; T - 1)\bigr], \qquad t\in\{0,\dots,T-1\}.
+\end{equation}
+遮挡变体 \texttt{occlude\_A} 在左脸说话人 A 的两段非校准发言轮次区间内，将左侧半幅 $[0, W/2)$ 全部像素填充为纯色灰阶 $(28,28,28)$（实测嘴部区域像素标准差降至 $1.247 < 5.0$，远低于可见脸均值 $55.132$）。此外构造了“5~dB 噪声 + 0.5~s 延迟”与“5~dB 噪声 + 左脸遮挡”两组组合压力条件。全量数据集共包含测试集 39 组、真实对话集 20 组与网播集 14 组三策略对照观测。
+
+\textbf{3. 英文 AVSR 视觉标准化与 7 条件配对设置：}
+在英文 LRS3/MuAViC 160 条片段上，构建涵盖干净同步（\texttt{clean\_sync}）、0~dB MUSAN 底噪与 0~dB MuAViC 多人 babble 噪声的 7 条件配对实验。除同步唇部 ROI（$96\times 96$, 25~fps）外，构造 $+0.52\text{ s}$（延迟 13 帧）失同步条件及全黑嘴部遮挡条件（原始灰度像素 $x=0$）。依据 AV-HuBERT 视觉前端标准化映射
+\begin{equation}
+  \tilde{x} = \frac{x / 255.0 - 0.421}{0.165},
+\end{equation}
+全黑像素 $0$ 精确对应标准化输入常数 $-2.551515$。同一噪音轨下严格复用同一份纯音频 Whisper 预测。
+
+\subsection{评测指标的数学定义与统计检验}
+
+\textbf{1. 中文规范化与前端字错误率（CER）：}
+对任意参考或预测中文文本执行 Unicode NFKC 规范化，剔除全部标点符号与空白字符并将英文字母转小写（记文本清洗算子为 $\mathcal{N}(\cdot)$）。将有效评测区间内的参考序列拼接为 $R$、预测字幕单元文本拼接为 $H$，基于 Wagner-Fischer 编辑距离统计替换（$S$）、插入（$I$）与删除（$D$）错误数，定义前端字错误率：
+\begin{equation}
+  \mathrm{CER} = \frac{\mathrm{Edit}\bigl(\mathcal{N}(R),\, \mathcal{N}(H)\bigr)}{|\mathcal{N}(R)|} = \frac{S + I + D}{|\mathcal{N}(R)|}.
+\end{equation}
+
+\textbf{2. 含未知标签惩罚的最小排列字错误率（cpCER）：}
+参照 MISP~2025~\cite{misp2025} 多说话人转写标准，分别按真实说话人身份 $d\in\{A,B\}$ 拼接参考文本 $R_A, R_B$，按系统预测身份拼接 $H_A, H_B$，并将未归属单元拼接为 $H_{\mathrm{UNK}}$。在双人排列集合 $\mathcal{P}_2=\{\mathrm{id},\, (A\leftrightarrow B)\}$ 上求取最小排列总错误数并惩罚全部 \texttt{UNK} 字符：
+\begin{equation}
+  \mathrm{cpCER} = \frac{\min_{\pi\in\mathcal{P}_2}\Bigl(\mathrm{Edit}\bigl(\mathcal{N}(R_A),\, \mathcal{N}(H_{\pi(A)})\bigr) + \mathrm{Edit}\bigl(\mathcal{N}(R_B),\, \mathcal{N}(H_{\pi(B)})\bigr)\Bigr) + |\mathcal{N}(H_{\mathrm{UNK}})|}{|\mathcal{N}(R_A)| + |\mathcal{N}(R_B)|}.
+\end{equation}
+由上述定义可直接看出，若系统将全片 A/B 标签整体互换（即 $H'_A = H_B, H'_B = H_A$），只需令排列 $\pi' = \pi\circ(A\leftrightarrow B)$ 即可得到完全相等的分子与分母，即 $\mathrm{cpCER}$ 对全局身份反转严格不变。
+
+\textbf{3. 禁止排列的固定身份字幕贴对率、覆盖率与重叠诊断：}
+为了直接衡量访谈字幕是否真正贴对左右固定人物，筛选出有效区间内与某单一参考轮次时间重叠至少占自身时长 50\%、且与另一位说话人参考轮次重叠严格为零的单说话人字幕单元集合 $\mathcal{U}_{\mathrm{single}}$。设单元 $u\in\mathcal{U}_{\mathrm{single}}$ 的参考身份为 $g_u\in\{A,B\}$、系统预测标签为 $\hat{d}_u\in\{A,B,\mathrm{UNK}\}$、规范化字符数为 $n_u = |\mathcal{N}(\mathrm{text}_u)|$，定义字级固定身份贴对率（$\mathrm{CharAcc}_{\mathrm{fixed}}$）与覆盖率（$\mathrm{CharCov}$）：
+\begin{equation}
+  \mathrm{CharAcc}_{\mathrm{fixed}} = \frac{\sum_{u\in\mathcal{U}_{\mathrm{single}}} n_u \cdot \mathbb{I}(\hat{d}_u = g_u)}{\sum_{u\in\mathcal{U}_{\mathrm{single}}} n_u}, \qquad
+  \mathrm{CharCov} = \frac{\sum_{u\in\mathcal{U}_{\mathrm{single}}} n_u \cdot \mathbb{I}(\hat{d}_u \in \{A, B\})}{\sum_{u\in\mathcal{U}_{\mathrm{single}}} n_u}.
+\end{equation}
+类似地，在所有非重叠参考轮次集合 $\mathcal{T}_{\mathrm{single}}$ 上统计与每个轮次重叠的预测时长 $\mathrm{dur}(d)$，定义轮次级固定身份贴对率：
+\begin{equation}
+  \mathrm{TurnAcc}_{\mathrm{fixed}} = \frac{1}{|\mathcal{T}_{\mathrm{single}}|}\sum_{\tau\in\mathcal{T}_{\mathrm{single}}} \mathbb{I}\!\left(\mathrm{dur}_\tau(g_\tau) > \mathrm{dur}_\tau(\bar{g}_\tau)\;\wedge\;\mathrm{dur}_\tau(g_\tau) \ge 0.5\cdot \mathrm{dur}_{\tau,\mathrm{tot}}\right),
+\end{equation}
+其中 $\bar{g}_\tau$ 为另一位说话人， $\mathrm{dur}_{\tau,\mathrm{tot}} = \mathrm{dur}_\tau(A) + \mathrm{dur}_\tau(B) + \mathrm{dur}_\tau(\mathrm{UNK})$。由于单路混音转写仅输出单一文本序列，存在双人同时发声的重叠轮次不纳入单说话人贴对率分母，而是单独汇总归属至 A、B 与 UNK 的累计时长（\texttt{dur\_A / dur\_B / dur\_UNK}）作独立诊断。跨片段汇总均采用累计分子除以累计分母的\textbf{微平均（micro-average）}口径。
+
+\textbf{4. 英文 AVSR 评测与配对 Bootstrap 置信区间：}
+英文对照中，首先通过 Whisper 官方英文文本规范化器（\texttt{EnglishText}\allowbreak\texttt{Normalizer}）统一大小写与缩写，再计算 160 条片段微平均词错误率 $\mathrm{WER} = \frac{\sum_i (S_i + I_i + D_i)}{\sum_i W_i}$（$W_i$ 为第 $i$ 条参考词数）。为评估差值 $\Delta\mathrm{WER} = \mathrm{WER}_{\mathrm{AV}} - \mathrm{WER}_{\mathrm{Audio}}$（或受扰 AV 相对同步 AV 退化量）的统计显著性，按片段（同时对应独立 TED/TEDx 源视频）进行 $B=5{,}000$ 次有放回配对自助重采样（Bootstrap），每次抽样均按总词数加权重新计算微平均差值，取第 2.5 与 97.5 百分位数构成 95\% 置信区间。
+
+% ============================================================
+\section{中文双人归属转写主实验与机理分析}
+% ============================================================
+
+\subsection{受控测试集噪声扫描与音画扰动对照}
+
+在分析测试结果之前，首先在全部 73 组特征提取缓存与预测结果上通过了三项自动化边界核验：（1）跨全部 26 组 \texttt{(clip\_id, audio\_cond)} 的三种策略在跨视频条件上的 CER、编辑错误分解（S/I/D）、参考字数、字幕单元划分与开场映射 100\% 一致（0 项异常）；（2）\texttt{pure\_audio} 在所有人工偏移与遮挡视频条件下的逐单元输出零漂移；（3）在 \texttt{test\_01 clean} 上将动态融合预测结果全员 A/B 对调后，cpCER 保持 5.67\%（绝对差 0.0）而字级固定身份贴对率由 100.0\% 骤降至 0.0\%。
+
+表~\ref{tab:zh_main} 汇总了使用开发集冻结配置在 \texttt{Chinese-LiPS test} 主测试集（5 位未见说话人）、\texttt{EmotionTalk} 真实双人对话集与 \texttt{TalkVid} 野生网播集上的微平均核心定量结果，图~\ref{fig:zh_test} 展示了测试集在噪声扫描与音画扰动维度上的详细曲线响应：
 
 \begin{table}[t]
   \centering
-  \caption{冻结参数下三种融合策略在中文受控测试集与外部验证集上的微平均评测结果}
+  \caption{冻结参数下三种归属策略在中文受控测试集与外部验证集上的微平均评测结果（cpCER 与贴对率均以 \% 表示，括号内为相对纯音频的 $\Delta\mathrm{cpCER}$ 百分点）}
   \label{tab:zh_main}
   \scriptsize
-  \setlength{\tabcolsep}{2.6pt}
+  \setlength{\tabcolsep}{2.5pt}
   \begin{tabularx}{\linewidth}{@{}Yccccccc@{}}
     \toprule
     数据集与条件组（观测数） & CER & 纯音频 cpCER/贴对率 & 固定融合 cpCER/贴对率 & 动态融合 cpCER/贴对率 & 动态 $w_{\mathrm{av}}$ & 测算 $\mathrm{lag}$ & $c_{\mathrm{sync}}$ \\
     \midrule
-    测试集 干净同步 (3) & 4.19\% & 10.91\% / 96.66\% & \textbf{6.88\% / 100.0\%} & 10.07\% / 97.36\% & 0.414 & +0.07 s & 1.00 \\
-    测试集 10 dB 噪声 (3) & 5.62\% & 13.34\% / 96.93\% & 13.34\% / 96.93\% & 13.34\% / 96.93\% & 0.415 & +0.07 s & 1.00 \\
-    测试集 5 dB 噪声 (3) & 8.14\% & 15.10\% / 96.31\% & \textbf{12.08\% / 99.01\%} & 14.26\% / 97.02\% & 0.409 & +0.07 s & 1.00 \\
-    测试集 0 dB 噪声 (3) & 23.83\% & 32.97\% / 91.69\% & \textbf{30.03\% / 96.44\%} & 32.72\% / 92.73\% & 0.410 & +0.07 s & 1.00 \\
-    测试集 同步加噪汇总 (9) & 12.53\% & 20.47\% / 95.03\% & \textbf{18.48\% / 97.47\%} & 20.11\% / 95.61\% & 0.412 & +0.07 s & 1.00 \\
-    测试集 5 dB + 0.5 s 偏移 (3) & 8.14\% & 15.10\% / 96.31\% & 16.11\%\,(+1.01) / 96.31\% & \textbf{15.10\%\,(0.00)} / 96.31\% & 0.021 & +0.59 s & 0.00 \\
-    测试集 全部条件汇总 (39) & 6.72\% & 13.76\% / 96.24\% & 12.13\% / 97.78\% & 13.48\% / 96.53\% & 0.208 & +0.11 s & 0.50 \\
+    测试集 干净同步 (3) & 4.19 & 10.91 / 96.66 & \textbf{6.88 / 100.0} & 10.07 / 97.36 & 0.414 & +0.07 s & 1.00 \\
+    测试集 10 dB 噪声 (3) & 5.62 & 13.34 / 96.93 & 13.34 / 96.93 & 13.34 / 96.93 & 0.415 & +0.07 s & 1.00 \\
+    测试集 5 dB 噪声 (3) & 8.14 & 15.10 / 96.31 & \textbf{12.08 / 99.01} & 14.26 / 97.02 & 0.409 & +0.07 s & 1.00 \\
+    测试集 0 dB 噪声 (3) & 23.83 & 32.97 / 91.69 & \textbf{30.03 / 96.44} & 32.72 / 92.73 & 0.410 & +0.07 s & 1.00 \\
+    测试集 同步加噪汇总 (9) & 12.53 & 20.47 / 95.03 & \textbf{18.48 / 97.47} & 20.11 / 95.61 & 0.412 & +0.07 s & 1.00 \\
+    测试集 5 dB + 0.5 s 偏移 (3) & 8.14 & 15.10 / 96.31 & 16.11\,(+1.01) / 96.31 & \textbf{15.10\,(0.00)} / 96.31 & 0.021 & +0.59 s & 0.00 \\
+    测试集 全部条件汇总 (39) & 6.72 & 13.76 / 96.24 & 12.13 / 97.78 & 13.48 / 96.53 & 0.208 & +0.11 s & 0.50 \\
     \midrule
-    真实对话 带噪同步 (6) & 15.13\% & 15.49\% / 99.88\% & 15.70\%\,(+0.20) / 100.0\% & \textbf{15.08\%\,($-$0.41) / 100.0\%} & 0.146 & $-$0.48 s & 0.50 \\
-    真实对话 音画偏移 (6) & 9.36\% & 9.97\% / 99.66\% & 10.38\%\,(+0.41) / 99.55\% & \textbf{9.97\%\,(0.00) / 99.66\%} & 0.105 & +0.26 s & 0.17 \\
-    真实对话 组合压力 (4) & 12.42\% & 12.42\% / 100.0\% & 12.65\%\,(+0.23) / 99.74\% & \textbf{12.42\%\,(0.00) / 100.0\%} & 0.088 & $-$0.24 s & 0.25 \\
-    真实对话 全集汇总 (20) & 11.70\% & 12.12\% / 99.79\% & 12.22\%\,(+0.11) / 99.81\% & \textbf{11.87\%\,($-$0.25) / 99.90\%} & 0.121 & $-$0.22 s & 0.35 \\
-    网播对话 全集汇总 (14) & 3.87\% & 36.31\% / 81.13\% & 36.31\% / 81.13\% & 36.31\% / 81.13\% & 0.288 & +0.10 s & 0.72 \\
+    真实对话 带噪同步 (6) & 15.13 & 15.49 / 99.88 & 15.70\,(+0.20) / 100.0 & \textbf{15.08\,($-$0.41)} / 100.0 & 0.146 & $-$0.48 s & 0.50 \\
+    真实对话 音画偏移 (6) & 9.36 & 9.97 / 99.66 & 10.38\,(+0.41) / 99.55 & \textbf{9.97\,(0.00)} / 99.66 & 0.105 & +0.26 s & 0.17 \\
+    真实对话 组合压力 (4) & 12.42 & 12.42 / 100.0 & 12.65\,(+0.23) / 99.74 & \textbf{12.42\,(0.00)} / 100.0 & 0.088 & $-$0.24 s & 0.25 \\
+    真实对话 全集汇总 (20) & 11.70 & 12.12 / 99.79 & 12.22\,(+0.11) / 99.81 & \textbf{11.87\,($-$0.25)} / 99.90 & 0.121 & $-$0.22 s & 0.35 \\
+    网播对话 全集汇总 (14) & 3.87 & 36.31 / 81.13 & 36.31 / 81.13 & 36.31 / 81.13 & 0.288 & +0.10 s & 0.72 \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -230,95 +450,135 @@
   \begin{subfigure}[t]{0.95\linewidth}
     \centering
     \includegraphics[width=\linewidth]{figures/fig3a_noise_sweep.png}
-    \caption{受控测试集噪声强度扫描下的 CER、cpCER、固定身份贴对率及动态权重走势}
-  \end{subfigure}\\[0.45em]
+    \caption{受控测试集噪声强度扫描（Clean、10~dB、5~dB、0~dB 同步条件）：左图展示前端 CER 与三策略 cpCER；中图展示字级与轮次级固定身份字幕贴对率；右图展示动态融合平均视觉权重 $w_{\mathrm{av}}$、固定权重及独立同步置信度对比。}
+  \end{subfigure}\\[0.55em]
   \begin{subfigure}[t]{0.95\linewidth}
     \centering
     \includegraphics[width=\linewidth]{figures/fig3b_video_perturb.png}
-    \caption{受控测试集音画偏移（$-1.0\sim +1.0\text{ s}$）、遮挡与复合压力下的延迟估计与权重抑制响应}
+    \caption{受控测试集 10 项音画偏移（$-1.0\sim +1.0\text{ s}$）、遮挡与组合压力对比：上图展示三策略微平均 cpCER 柱状图；下图以双纵轴对比固定身份字级贴对率折线（左轴）与独立同步器测算延迟 $\mathrm{lag}$ 标注及动态权重抑制柱状图（右轴）。}
   \end{subfigure}
   \caption{Chinese-LiPS 受控测试集噪声扫描与音画扰动对照结果。}
   \label{fig:zh_test}
 \end{figure}
 
-\subsection{真实双人对话与跨域泛化验证}
-在未参与调参的 EmotionTalk 真实双人对话集上（图~\ref{fig:ext_val}），独立同步自检模块发现了一项具有代表性的真实数据现象：在未施加任何人工偏移的原始真实对话样本 2 上，系统持续测出约 $-1.12\text{ s}$ 至 $-1.08\text{ s}$ 的原生音画滞后（且对该样本人为叠加 $+1.0\text{ s}$ 延迟后，实测滞后恰好抵消回 $-0.08\text{ s}$ 且同步置信度恢复至 1.00，反向证实该原生偏差真实存在）。由于这一原生失同步，固定权重融合在 0 dB 噪声下盲目引入错位唇形导致该样本 cpCER 恶化 +3.98 个百分点（真实对话 0 dB 组整体退化 +1.23 个百分点），而动态门控融合自动将全段视觉权重归零，最终在真实对话全集上取得三策略最低的 cpCER（11.87\%，低于纯音频 12.12\% 与固定融合 12.22\%）以及最高的字级贴对率（99.90\%）。
+结合表~\ref{tab:zh_main} 与图~\ref{fig:zh_test}(a)、(b) 可以逐面板归纳出受控测试集上的关键定量规律：
+\begin{itemize}
+  \item \textbf{图~\ref{fig:zh_test}(a) 噪声扫描三面板解读：}在面板 (a) 中，随着环境噪声从干净增强到 0~dB，三策略共享的前端 CER（灰色点线）由 4.19\% 攀升至 23.83\%，纯音频基线 cpCER（深灰虚线）由 10.91\% 升至 32.97\%；而在同步引入视觉信号后，固定融合（橙色点划线）将干净、5~dB 与 0~dB 下的 cpCER 分别降至 6.88\%、12.08\% 与 30.03\%（同步加噪三档汇总由 20.47\% 降至 18.48\%）。在面板 (b) 中，纯音频单说话人字级贴对率（深灰虚线）在 0~dB 下跌至 91.69\%（细看逐片段表现，常规声学区分样本 \texttt{test\_01} 与 \texttt{test\_03} 仍保持 100.0\%，误差主要来自高声学混淆度压力样本 \texttt{test\_02}，其 0~dB 字级贴对率跌至 75.33\%、cpCER 达 52.15\%）；引入同步视觉后，固定融合将 0~dB 字级贴对率拉回 4.75 个百分点至 96.44\%，轮次级贴对率（橙色点线）由 95.24\% 恢复至 100.0\%。面板 (c) 显示，在全部四档同步条件下，独立同步器稳健输出 $c_{\mathrm{sync}}=1.00$（蓝色柱），动态融合平均权重 $w_{\mathrm{av}}$ 维持在 $0.409\text{--}0.415$（绿色柱，低于固定权重 0.55），因此动态融合在各档同步条件同样实现了正向纠偏（汇总 cpCER 20.11\%、贴对率 95.61\%），但改善幅度相对固定融合偏温和——其深层数学根因将在第~\ref{sec:ablation} 节消融实验中定量揭晓。
+  \item \textbf{图~\ref{fig:zh_test}(b) 音画扰动与组合压力双面板解读：}面板 (a) 柱状图对比了 $-1.0\text{ s}$ 至 $+1.0\text{ s}$ 六档偏移、左脸遮挡（\texttt{遮挡A}）及两档组合压力（\texttt{5dB+0.5s}、\texttt{5dB+遮挡A}）。在面板 (b) 中，浅灰蓝色柱状图（右轴）随音画偏移量增大呈现出清晰的“以 0.0~s 同步为中心、向两侧迅速归零”的钟形抑制响应：独立嘴部互相关在六档人工偏移下测算的平均延迟分别为 $-0.93, -0.45, -0.25, +0.39, +0.59, +1.05\text{ s}$，与施加偏移真值高度一致；当偏移量达 $\pm 0.5\text{ s}$ 与 $\pm 1.0\text{ s}$ 以及 $+0.3\text{ s}$ 时，动态融合均权由同步时的 $0.414$ 骤降至 $0.001\text{--}0.064$（$-0.3\text{ s}$ 时均权 0.279），使其 cpCER 与贴对率曲线（绿色实线）精准贴合纯音频基线。最为关键的对比出现在右侧复合压力 \texttt{5dB+0.5s}：由于音频在 5~dB 噪声下切分信心降低、同时视频画面滞后 0.5~s 导致唇形错位，固定融合（橙柱）发生严重负迁移，cpCER 相对纯音频退化 $+1.01\text{ pp}$（从 15.10\% 升至 16.11\%）；而动态融合准确测出 $+0.59\text{ s}$ 延迟（$c_{\mathrm{sync}}=0.00$）并将均权压低至 $0.021$，将 cpCER 稳固回退在 15.10\%（退化 0.00~pp）。（注：单偏移干净视频下因测试集纯音频出错单元恰好为短时长错位且固定偏移偶发命中相邻唇动，固定融合柱高看似略低，但在真实带噪与外部对话中该错位会立即转变为显著退化，见第~\ref{sec:ext_val} 节。）
+\end{itemize}
 
-在跨域网播短片（TalkVid）测试中，其中一段 32.4 s 短片在干净条件下出现了纯音频说话人聚类坍缩为单簇的现象，导致固定身份字级贴对率跌至 0.00\%，而排列不变的 cpCER 仍维持 68.9\%；在 5 dB 加噪后因校准边界微调使身份映射反转，贴对率跃升至 100\% 而 cpCER 保持不变。这一极端现象直观印证了单一依赖 cpCER 的评测局限。
+\subsection{真实双人对话、跨域网播验证与重叠区间诊断}\label{sec:ext_val}
+
+图~\ref{fig:ext_val} 展示了系统在不参与任何调参的两类真实与跨域数据集上的微平均 cpCER 对比，揭示了静态实验室设置中难以观察到的两项真实数据现象：
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=0.92\linewidth]{figures/fig4_external_val.png}
-  \caption{EmotionTalk 真实双人对话集与 TalkVid 网播对话集的三策略 cpCER 对比。}
+  \caption{外部真实互动对话与跨域野生网播域的三策略微平均 cpCER 对比。(a) \texttt{EmotionTalk}（\texttt{et\_real\_01/02}）五条件组对比，体现真实视频原生失同步对固定融合的拖累及动态融合的自动防护；(b) \texttt{TalkVid}（\texttt{ext\_01/02}）野生网播域对比，纯音频单簇坍缩主导了总错误率。}
   \label{fig:ext_val}
 \end{figure}
 
-\subsection{门控机制消融与安全性—收益权衡分析}\label{sec:ablation}
-为了定量验证各门控模块的实际贡献并剖析动态融合在同步噪声下偏保守的原因，本文在不改动冻结主结果的前提下，开展了门控组件消融实验与权重敏感性扫描（表~\ref{tab:ablation} 与图~\ref{fig:pareto}）：
+\begin{itemize}
+  \item \textbf{图~\ref{fig:ext_val}(a) 真实双人互动对话与原生音画偏差发现：}在 \texttt{EmotionTalk}（\texttt{et\_real\_01} 与 \texttt{et\_real\_02}）上，干净（Clean）与局部遮挡（\texttt{occlude\_A}）条件下固定融合与动态融合均将 cpCER 由纯音频的 10.0\%（9.97\%）降至 9.4\%（9.36\%），字级贴对率升至 100.0\%。然而在带噪同步（SNR）、音画偏移（Offsets）与组合压力（5dB+扰动）三组上，固定融合（橙柱）全部出现了超越纯音频基线的退化（分别由 15.5\% 升至 15.7\%、10.0\% 升至 10.4\%、12.4\% 升至 12.7\%），尤其在 0~dB 噪声下整体退化 $+1.23\text{ pp}$。独立同步自检模块在诊断日志中揭示了这一反常现象的真正原因：\textbf{未施加任何人工偏移的原始真实样本 \texttt{et\_real\_02} 本身存在约 $-1.12\text{ s}$ 至 $-1.08\text{ s}$ 的原生音画滞后}（画面超前声音约 1.1~s，因此表~\ref{tab:zh_main} 中真实对话“同步”组 $c_{\mathrm{sync}}$ 均值为 0.50、均权仅 0.146）。为交叉验证该发现并非伪影，我们检查了对 \texttt{et\_real\_02} 人为施加 $+1.0\text{ s}$ 视频延迟的样本——实测滞后恰好从 $-1.12\text{ s}$ 相互抵消回到 $-0.08\text{ s}$，同步置信度恢复至 1.00（即原本正偏移的条件反而在该样本上变成“同步”，令固定融合在该样本退化而整体数据吻合物理规律）。正是由于 \texttt{et\_real\_02} 的原生失同步，固定融合在 0~dB 噪声下盲目信任错位唇形，导致该片段 cpCER 恶化 $+3.98\text{ pp}$（15.63\% 升至 19.60\%）；而动态门控融合无需人工先验便在 \texttt{et\_real\_02} 全段自动将 $w_{\mathrm{av}}$ 压低至 0.000，最终在 \texttt{EmotionTalk} 全集（$n=20$）上取得三策略最低 cpCER（11.87\%，低于纯音频 12.12\% 与固定融合 12.22\%）以及最高字级贴对率（99.90\%）。
+  \item \textbf{图~\ref{fig:ext_val}(b) 野生网播域边界与单簇坍缩现象：}在 \texttt{TalkVid}（\texttt{ext\_01/02}）的五组条件上，三策略 cpCER 柱高完全重合（37.5\% 与 35.4\%，全集汇总 36.31\%）。逐片段分析表明，问题源自其中一段 32.4~s 野生短片 \texttt{ext\_02}：在干净条件与视频偏移/遮挡下，\texttt{pyannote} 几乎将整段音频聚为单一簇 \texttt{SPEAKER\_01}，且开场校准窗恰将其映射给右脸 B，导致纯音频单说话人字级贴对率暴跌至 0.00\%；当施加 5~dB 或 0~dB 噪声后，开场边界微调令聚类映射到左脸 A，字级贴对率瞬间跃升至 100.0\%，但排列不变的 cpCER 在两种状态下均维持 68.85\% 不变。同时前段说话人 A 的片段上即便 LR-ASD 给出清晰正确概率（$\mathrm{av}_A=0.8239$），仍被音频极高置信度（$0.9705$）压过。这一野生域边界案例以最极端的方式印证了第 2.2 节发现的问题 4：在访谈字幕应用中，必须将禁止排列互换的固定身份贴对率与 cpCER 联合评估，才能防止“整体身份反转”被排列不变指标掩盖。
+  \item \textbf{双人重叠语音区间独立诊断：}为保持单说话人贴对率分母纯净，双人同时抢话或插话的重叠参考轮次（测试集累计 156 次观测、真实对话 20 次、网播集 28 次）单独统计时长归属分布。全集测试显示，所有策略的未知时长 \texttt{dur\_UNK} 均为 0.0~s；在测试集上纯音频与动态融合的重叠归属分布完全一致（$\mathrm{dur\_A}=641.44\text{ s}, \mathrm{dur\_B}=531.20\text{ s}$），而固定融合在偏移条件下发生轻微漂移（$639.48\text{ s} / 533.16\text{ s}$）；在真实对话集上三策略分别将重叠时长主要归属给主导说话人 B（纯音频 $0.96 / 55.96\text{ s}$，固定融合 $2.80 / 54.12\text{ s}$，动态融合 $1.36 / 55.56\text{ s}$）。
+\end{itemize}
+
+\subsection{门控组件消融与安全性—收益帕累托权衡分析}\label{sec:ablation}
+
+为了定量验证动态门控中每一项组件的独立贡献，并精确回答“为何测试集同步条件下动态融合改善幅度比固定融合温和”，我们在\textbf{不修改任何冻结配置与主实验结果}的前提下，基于已有离线特征缓存开展了纯 CPU 门控组件消融与权重敏感性扫描（均通过 255 项主表一致性校验，最大绝对差 0.0）。结果见表~\ref{tab:ablation} 与图~\ref{fig:pareto}：
 
 \begin{table}[t]
   \centering
-  \caption{动态门控组件消融对比（微平均 cpCER 及相对纯音频基线的差值，单位：\% / pp）}
+  \caption{动态门控组件消融对比（微平均 cpCER 及相对纯音频基线的差值 $\Delta\mathrm{cpCER}$，单位：\% / pp）}
   \label{tab:ablation}
-  \scriptsize
-  \setlength{\tabcolsep}{3.8pt}
+  \footnotesize
+  \setlength{\tabcolsep}{3.5pt}
   \begin{tabularx}{\linewidth}{@{}Ycccccc@{}}
     \toprule
-    策略或消融配置 & 测试集带噪同步 & 测试集 5 dB+0.5 s & 测试集全集 & 真实对话带噪 & 真实对话 0 dB & 真实对话全集 \\
+    策略或消融变体 & 测试集带噪同步 & 测试集 5~dB+0.5~s & 测试集全集 & 真实对话带噪同步 & 真实对话 0~dB & 真实对话全集 \\
     \midrule
     纯音频基线 & 20.47 (0.00) & 15.10 (0.00) & 13.76 (0.00) & 15.49 (0.00) & 22.24 (0.00) & 12.12 (0.00) \\
     固定权重融合 ($w=0.55$) & 18.48 ($-$1.99) & 16.11 (+1.01) & 12.13 ($-$1.63) & 15.70 (+0.20) & 23.47 (+1.23) & 12.22 (+0.11) \\
     \textbf{完整动态门控（冻结）} & 20.11 ($-$0.36) & \textbf{15.10 (0.00)} & 13.48 ($-$0.28) & \textbf{15.08 ($-$0.41)} & \textbf{21.63 ($-$0.61)} & \textbf{11.87 ($-$0.25)} \\
-    去同步门控 & 19.21 ($-$1.26) & 16.11 (+1.01) & 12.95 ($-$0.81) & 15.70 (+0.20) & 23.47 (+1.23) & 12.16 (+0.05) \\
-    去可见度门控 & 20.11 ($-$0.36) & 15.10 (0.00) & 13.48 ($-$0.28) & 15.08 ($-$0.41) & 21.63 ($-$0.61) & 11.87 ($-$0.25) \\
-    去音频不确定度折扣 ($u_{\mathrm{base}}=1$) & \textbf{16.61 ($-$3.86)} & \textbf{15.10 (0.00)} & \textbf{11.93 ($-$1.83)} & \textbf{15.08 ($-$0.41)} & \textbf{21.63 ($-$0.61)} & 12.21 (+0.09*) \\
+    消融：去同步门控 & 19.21 ($-$1.26) & 16.11 (+1.01) & 12.95 ($-$0.81) & 15.70 (+0.20) & 23.47 (+1.23) & 12.16 (+0.05) \\
+    消融：去可见度门控 & 20.11 ($-$0.36) & 15.10 (0.00) & 13.48 ($-$0.28) & \textbf{15.08 ($-$0.41)} & \textbf{21.63 ($-$0.61)} & \textbf{11.87 ($-$0.25)} \\
+    消融：去音频折扣 ($u_{\mathrm{base}}=1$) & \textbf{16.61 ($-$3.86)} & \textbf{15.10 (0.00)} & \textbf{11.93 ($-$1.83)} & \textbf{15.08 ($-$0.41)} & \textbf{21.63 ($-$0.61)} & 12.21 (+0.09*) \\
     \bottomrule
   \end{tabularx}
-  \vspace{-0.35em}
-  \begin{flushleft}
-    \scriptsize *注：去音频不确定度折扣在真实对话全集的 +0.09 pp 源于原生滞后 $-1.08\text{ s}$ 的样本叠加人工 $+1.0\text{ s}$ 偏移后二者相互抵消使同步度恢复近 1.0。
-  \end{flushleft}
+  \par\smallskip
+  \raggedright\scriptsize *注：去音频不确定度折扣在真实对话全集的 $+0.09\text{ pp}$ 源于原生滞后 $-1.08\text{ s}$ 的 \texttt{et\_real\_02} 在人工施加 $+1.0\text{ s}$ 延迟后相互抵消使同步度恢复近 1.0。
 \end{table}
-
-\begin{enumerate}
-  \item \textbf{同步门控是防止失同步退化的关键护栏：}移除同步置信度因子后，“测试集 5 dB + 0.5 s 偏移”（15.10\% 升至 16.11\%）与“真实对话 0 dB”（21.63\% 升至 23.47\%）均重新退化至与固定权重融合相同的水平。
-  \item \textbf{可见度门控在遮挡窗口内精准触发回退：}在测试集与真实对话所有遮挡变体中筛选出真正落入遮挡时段的 49 个单说话人单元（共 499 字），完整动态门控将其中的 47/49（95.9\%）精准触发遮挡回退，使遮挡区平均视觉权重压低至 0.0013；移除可见度门控后，遮挡回退触发次数归零，平均权重跳升百倍至 0.1306。整体汇总表未出现数值差异，系因受控测试集纯音频归属错误主要集中在右脸说话人，而人工遮挡仅作用于左脸。
-  \item \textbf{保守性的数学根因与帕累托前沿权衡：}当纯音频切分对错误归属仍给出 1.0 对 0.0 的极端硬置信度时，冻结配置下的有效视觉权重上限为 $w_{\max}\cdot u_{\mathrm{base}}=0.70\times 0.70=0.49<0.50$，在数学上无法推翻错误的硬音频区间。图~\ref{fig:pareto} 右图的安全性—收益帕累托扫描表明：固定融合权重升至 0.70、0.80、0.90 时，最坏单条件退化分别飙升至 +28.67、+40.46 与 +49.15 个百分点；冻结动态融合稳居 0.00 个百分点最坏退化的绝对安全点；而保留同步与可见度双门控、去除 $u_{\mathrm{base}}$ 折扣并取 $w_{\max}=0.60$ 时，联合同步带噪收益可由 +0.38 跃升至 +2.64 个百分点（测试集带噪同步降错达 3.86 个百分点），且所有复合失同步与原生失同步压力点退化均为 0.00 个百分点（全集最坏组均退化仅 +0.36 个百分点）。这证实动态门控机制本身有效，保守性源于硬音频置信度与 $u_{\mathrm{base}}$ 折扣的叠加。
-\end{enumerate}
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=\linewidth]{figures/fig5_ablation_pareto.png}
-  \caption{动态门控组件消融（左）与测试集及真实对话联合安全性—收益帕累托权衡曲线（右，含 $0$--$7\text{ pp}$ 安全前沿局部放大）。}
+  \caption{动态门控组件消融与安全性—收益权衡诊断图。(a) 四类关键条件组上六种配置变体的微平均 cpCER 对比；(b) 在测试集与真实对话集联合条件上扫描权重参数的安全性—收益帕累托权衡曲线，并附 $0\text{--}7\text{ pp}$ 安全前沿局部放大图。}
   \label{fig:pareto}
 \end{figure}
 
-\subsection{典型场景与三策略字幕可视化分析}
-图~\ref{fig:demos} 展示了三类典型场景下纯音频基线、固定权重融合与动态门控融合的同屏字幕对照结果：在图~\ref{fig:demos}(a) 的 0 dB 同性别带噪语句“的认为企业文化，”上，纯音频错判为左侧说话人 A，动态融合测得同步度 1.00 并赋予权重 0.54，借助活跃说话人视觉线索成功纠正为右侧说话人 B；在图~\ref{fig:demos}(b) 的 5 dB 噪声叠加 +0.5 s 偏移语句“如果这些内容呢，”上，固定权重融合被延迟画面误翻为 B，而动态融合检出 +0.56 s 偏移后将权重归零，保住了纯音频的正确标签 A；在图~\ref{fig:demos}(c) 的真实对话 0 dB 噪声语句“我真没话跟你说。”上，固定权重融合因原生 $-1.08\text{ s}$ 失同步错标为 A，动态融合自动触发失同步回退并保持正确归属 B。
+结合表~\ref{tab:ablation} 与图~\ref{fig:pareto}(a)、(b)，可以清晰透视动态门控各组件的作用机理与保守性来源：
+\begin{enumerate}
+  \item \textbf{同步置信度门控是防止失同步退化的核心护栏：}在图~\ref{fig:pareto}(a) 与表~\ref{tab:ablation} 中，一旦移除 $c_{\mathrm{sync}}$ 因子（粉色柱“消融：去同步门控”），“测试集 5~dB+0.5~s”（15.10\% 回升至 16.11\%）、“真实对话带噪同步”（15.08\% 恶化至 15.70\%）、“真实对话 0~dB”（21.63\% 恶化至 23.47\%）以及“真实对话偏移+组合”（10.95\% 恶化至 11.17\%）全面退化至与固定权重融合相同或接近的水平。这直接证明独立同步自检器是系统抵御人工与原生音画偏移的决定性屏障。
+  \item \textbf{可见度门控在遮挡窗口内的百倍权重抑制作用：}表面上看，“消融：去可见度门控”（棕色柱）在整表汇总指标上与完整动态门控恰好持平，这是因为受控测试集的纯音频错误恰好发生在右侧说话人 B 发言时段，而人工遮挡 \texttt{occlude\_A} 仅施加在左侧说话人 A。但若精准提取测试集与真实对话所有遮挡变体中真正落入遮挡窗口的 49 个单说话人评测单元（共 499 字；测试集 19 单元、真实对话 30 单元），\textbf{完整动态门控将其中的 47/49（95.9\%）精准触发遮挡回退}，区间平均视觉权重压低至 $0.0013$（测试集仅 $0.0001$）；而移除可见度门控后，遮挡回退触发次数归零（$0/49$），遮挡区内平均视觉权重瞬间跳升 \textbf{100 倍}至 $0.1306$（测试集跳升至 $0.2238$）。这验证了双脸可见度因子在局部遮挡区的精确闸断功能。
+  \item \textbf{动态门控偏保守的数学根因：}观察图~\ref{fig:pareto}(a) 中蓝色柱“消融：去音频不确定性（$u_{\mathrm{base}}=1.0$）”可以发现，仅保留可见度与同步双门控而取消 $u_{\mathrm{base}}=0.70$ 折扣后，“测试集带噪同步”的 cpCER 降幅立即从 $-0.36\text{ pp}$ 跃升至 $-3.86\text{ pp}$（降至 16.61\%），不仅大幅超越固定融合（18.48\%），同时在“测试集 5~dB+0.5~s”与“真实对话带噪同步”上仍保持零退化。其背后的数学门槛极为清晰：当 \texttt{pyannote} 对一段错误归属区间给出满置信重叠比 $\mathrm{ov}_A=1.0, \mathrm{ov}_B=0.0$ 时，音频不确定度 $u_{\mathrm{audio}}=u_{\mathrm{base}}=0.70$，此时冻结动态配置的有效视觉权重上限被压缩为
+  \begin{equation}
+    w_{\mathrm{av}}^{\max,\mathrm{hard}} = w_{\max}\cdot u_{\mathrm{base}} = 0.70 \times 0.70 = 0.49 < 0.50.
+  \end{equation}
+  即便 LR-ASD 以极限概率 $\mathrm{av}_B=1.0$ 支持正确说话人，融合得分 $(1-0.49)\times 1.0 = 0.51 > 0.49\times 1.0 = 0.49$ 在数学上依然无法推翻错误的硬音频区间；而固定权重 $w_{\mathrm{fixed}}=0.55 > 0.50$ 恰好跨过了翻盘阈值。
+  \item \textbf{图~\ref{fig:pareto}(b) 安全性—收益帕累托权衡曲线解读：}该图以测试集与真实对话联合条件下“最坏单条件或原生失同步退化量 $\Delta\mathrm{cpCER}$”为横轴（越靠左越安全）、“联合同步带噪纠偏收益 $-\Delta\mathrm{cpCER}$”为纵轴（越高越好），对固定融合（橙虚线）、现行动态门控 $u_{\mathrm{base}}=0.70$（绿实线）与无音频折扣动态门控 $u_{\mathrm{base}}=1.0$（蓝点划线）扫描权重 $w\in[0,0.9]$：
+  \begin{itemize}
+    \item 固定融合存在显著的“高权重悬崖”：在冻结工作点 $w_{\mathrm{fixed}}=0.55$ 时平均同步收益 $+1.21\text{ pp}$，但已因原生失同步造成 $+3.98\text{ pp}$ 最坏单条件退化；一旦继续升高至 $w_{\mathrm{fixed}}\in\{0.70, 0.80, 0.90\}$，最坏单条件退化飙升至 $+28.67\text{ pp}$、$+40.46\text{ pp}$ 与 $+49.15\text{ pp}$，在遮挡与失同步下全面失控。
+    \item 从 $0\text{--}7\text{ pp}$ 安全前沿局部放大图可见，冻结配置 \texttt{v1}（$w_{\max}=0.70$）稳居横轴 $0.00\text{ pp}$ 的绝对安全点；而移除 $u_{\mathrm{base}}$ 折扣并取 $w_{\max}=0.60$ 时，曲线直接跃迁至左上角帕累托最优前沿——联合同步带噪收益暴增近 7 倍至 $+2.64\text{ pp}$（测试集带噪同步降错 $+3.86\text{ pp}$），且在测试集 5~dB+0.5~s、真实对话组合压力与原生失同步 0~dB 条件下退化依然为 $0.00\text{ pp}$（全集最坏组均退化仅 $+0.36\text{ pp}$）。这定量证明：动态门控框架本身已有效打开了安全前沿，现行保守性源于未按声噪水平校准的 \texttt{pyannote} 硬 $1.0$ 置信度与 $u_{\mathrm{base}}$ 折扣的叠加。
+  \end{itemize}
+\end{enumerate}
+
+\subsection{典型案例机制拆解与三策略字幕可视化演示}
+
+为将上述统计结论具象化到单元级归属决策，图~\ref{fig:case_studies} 与图~\ref{fig:demos} 分别从“内部打分拆解”与“最终访谈字幕渲染”两个层面呈现了三类典型运行场景：
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig6_case_studies.png}
+  \caption{三类典型单元的机理拆解与多模态归一化得分对比。上排为对应时段双人画面帧、文本、真值及三策略判定；下排依次列出该单元的纯音频得分、视觉相对概率与动态融合最终得分（蓝色代表左脸说话人 A，橙色代表右脸说话人 B）。}
+  \label{fig:case_studies}
+\end{figure}
+
+\begin{enumerate}
+  \item \textbf{图~\ref{fig:case_studies} 左列（案例 1：0~dB 噪声下同步视觉纠偏成功）：}在 \texttt{test\_02} 的 0~dB 加噪单元 \texttt{u\_0041 [86.18, 87.12)}（“的认为企业文化，”，真值 B）中，下排左侧柱状图显示纯音频受强噪干扰给出高误判分（A=0.8276 vs B=0.0869），但下排中间柱状图表明同步 LR-ASD 精准捕捉到右侧说话人 B 唇动（A=0.1137 vs B=0.8863）。动态门控测算 $\mathrm{sync}=1.00$（滞后 $+0.04\text{ s}$）并结合音频不确定度赋予权重 $w_{\mathrm{dyn}}=0.5444$（图注 0.54），使动态融合最终得分（下排右侧柱）翻转为 B 领先 A，成功纠正该轮归属错误。
+  \item \textbf{图~\ref{fig:case_studies} 中列（案例 2：复合音画偏移下固定融合退化与动态安全回退）：}在真实对话 \texttt{et\_real\_01} 的 \texttt{snr\_5db+}\allowbreak\texttt{offset\_pos0.5s} 单元 \texttt{u\_0008 [12.64, 13.68)}（“我不是。”，真值 A）中，纯音频正确判定为 A（0.4645 vs 0.0162），但延迟半秒的错位画面导致视觉相对概率错误指向 B（0.7582 vs 0.2418）。固定融合（$w=0.55$）无条件吸纳该错位信号并将字幕错翻为 B；动态门控通过独立同步器检出 $\mathrm{sync}=0.00$，将权重压低至 $0.0022$（图注 0.00），动态融合柱高与纯音频完全重合，稳稳守住正确标签 A。
+  \item \textbf{图~\ref{fig:case_studies} 右列（案例 3：硬置信音频误差压过动态权重上限的保守边界）：}在 \texttt{test\_02} 干净单元 \texttt{u\_0020 [55.20, 60.40)}（“不少来自于市场化长租公寓的纳保纳保筹集。”，真值 B）中，\texttt{pyannote} 给出了极端硬置信误判（A=0.8948 vs B=0.0），尽管 LR-ASD 强烈支持右侧说话人 B（B=0.8672 vs A=0.1328）且 $\mathrm{sync}=1.00, \mathrm{vis}=1.00$，由于音频表面高确定性使 $u_{\mathrm{audio}}=0.7316$，动态权重 $w_{\mathrm{dyn}}=0.5121$（图注 0.51）所得融合分中 A（0.5046）仍微弱高于 B（0.4441），而固定权重 $0.55$ 越过平衡点成功翻盘。该案例直观印证了表~\ref{tab:ablation} 与帕累托分析揭示的保守性根因。
+\end{enumerate}
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=\linewidth]{figures/fig_demos_preview.png}
-  \caption{三类典型场景下的纯音频基线、固定权重融合与动态门控融合同屏字幕对照截图。}
+  \caption{三类典型场景下纯音频基线、固定权重融合与动态门控融合的同屏字幕对照截图（课堂演示视频逐帧预览）。上方状态栏实时输出时间戳、同步置信度、测算滞后与动态权重 $w_{\mathrm{av}}$；下方三条对齐字幕行同屏比对说话人标签、真值核对状态及实时权重。}
   \label{fig:demos}
 \end{figure}
 
-\section{英文端到端音视频语音识别对照实验}
+图~\ref{fig:demos} 展示了实际渲染生成的可播放课堂演示视频（\texttt{demo1/2/3}）在典型时刻的同屏对照帧：（a）在 \texttt{test\_02} 0~dB 噪声 86.6~s 处，纯音频错标为 \texttt{[A]}，固定融合与动态融合（同步度 1.00, $\mathrm{lag}=+0.04\text{ s}, w_{\mathrm{av}}=0.54$）均成功纠偏为正确标签 \texttt{[B]}；（b）在 \texttt{test\_01} 5~dB 噪声叠加 $+0.5\text{ s}$ 偏移的 36.0~s 处语句“如果这些内容呢，”上，固定融合被延迟画面误翻为 \texttt{[B]}，而动态融合实时测出 $\mathrm{lag}=+0.56\text{ s}$ 与同步度 $0.00$ 并把权重归零，保住了与纯音频一致的正确标签 \texttt{[A]}；（c）在真实互动对话 \texttt{et\_real\_02} 0~dB 噪声 78.0~s 处语句“我真没话跟你说。”上，固定融合受原生失同步（该窗测算 $\mathrm{lag}=-0.96\text{ s}$）拖累错标为 \texttt{[A]}，动态融合自动触发“失同步回退”，将权重归零并准确保持正确归属 \texttt{[B]}。
 
-\subsection{对照设置与 7 条件受控评测}
-为进一步从“谁说的”延伸至“说了什么”，并横向考察端到端特征级跨模态融合在视觉失真下的稳健性边界，本文在英文 LRS3/MuAViC 基准上复现了匹配规模的纯音频 Whisper 与音视频 Whisper-Flamingo（Small 骨干配 AV-HuBERT 视觉编码器，统一采用贪婪解码与 Whisper 英文文本规范化）预训练推理对照。在官方 5.36 s 基准示例上，干净条件两者均达 0.0\% WER，$-5\text{ dB}$ 多人背景人声（babble）噪声下纯音频 WER 为 78.6\%（11/14 词错），而音视频模型降至 7.1\%（1/14 词错）。
+% ============================================================
+\section{拓展对照实验：英文端到端 AVSR 复现与视觉失真边界}
+% ============================================================
 
-在此基础上，我们在 160 条独立测试片段（1,268 规范化词）上构建 7 条件配对实验：除干净同步外，分别引入 0 dB MUSAN 环境底噪与 0 dB MuAViC 多人 babble 噪声，每种带噪音轨均配对同步唇部、+0.52 s（13 帧）视频延迟及全黑嘴部遮挡（灰度像素 0 经标准化对应填充值 $-2.5515$），且同噪音轨下严格复用同一份纯音频预测。
+\subsection{复现目标与 7 条件配对实验设置}
 
-\subsection{实验结果与跨任务方法论启示}
-全部 7 条件微平均 WER 及 5,000 次按片段配对 Bootstrap 95\% 置信区间见表~\ref{tab:en_avsr} 与图~\ref{fig:en_avsr}：
+前述中文主线围绕“谁说的”验证了决策级显式门控在说话人归属中的价值。为了从语音识别内容（“说了什么”）的维度进行横向验证，并检验\textbf{不具备外部显式同步与遮挡门控的端到端特征级音视频融合}在同样视觉失真条件下的抗扰边界，本节在英文 LRS3/MuAViC 基准上完整复现了 Whisper~En-X~Small（纯音频基线）与 Whisper-Flamingo~En-X~Small~\cite{whisperflamingo}（配 AV-HuBERT~Large~\cite{avhubert} 视觉编码器，采用门控交叉注意力隐式融合唇部特征）的预训练推理对照。两组检查点骨干规模严格匹配，统一采用贪婪解码（beam 1）、FP16 精度与 Whisper 官方英文文本规范化。
+
+首先在官方 5.36~s 示例（\texttt{0gks6ceq4eQ/00007}，共 14 词）上完成链路与基准核验：干净同步下纯音频与音视频均达到 0.0\% WER；在 $-5\text{ dB}$ 多人背景人声（babble）强干扰下，纯音频 WER 飙升至 78.6\%（11/14 词替换错误），而音视频模型借助唇部特征降至 7.1\%（仅 1/14 词错误），与原作者演示表现一致。在此基础上，我们在排除了演示讲者的 160 条独立测试片段（1,268 个规范化英文参考词）上设计了 7 条件配对受控实验：除干净同步条件外，分别混入 0~dB MUSAN 环境底噪与 0~dB MuAViC 多人 babble 噪声，每种带噪音轨均配对同步唇部、$+0.52\text{ s}$（13 帧）视频延迟以及全黑嘴部遮挡（灰度像素 0 经标准化对应填充值 $-2.551515$），且同噪音轨下严格复用同一份纯音频预测，并通过离线检查点逐条比对确认 SHA-256 与文本 100\% 一致。
+
+\subsection{实验结果解读与跨任务启示}
+
+全部 7 条件的微平均 WER、替换/插入/删除分解及 5,000 次按片段配对 Bootstrap 95\% 置信区间列于表~\ref{tab:en_avsr} 与图~\ref{fig:en_avsr}：
 
 \begin{table}[t]
   \centering
   \caption{英文纯音频 Whisper 与音视频 Whisper-Flamingo 在 160 条配对片段（1,268 词）上的 7 条件 WER 对照}
   \label{tab:en_avsr}
-  \scriptsize
-  \setlength{\tabcolsep}{3.6pt}
+  \footnotesize
+  \setlength{\tabcolsep}{3.4pt}
   \begin{tabularx}{\linewidth}{@{}Ycccc@{}}
     \toprule
     测试条件 & 纯音频 WER (S/I/D) & 音视频 WER (S/I/D) & 配对差值 AV$-$Audio (pp, 95\% CI) & 相对同步 AV 退化 (pp, 95\% CI) \\
@@ -337,67 +597,78 @@
 \begin{figure}[t]
   \centering
   \includegraphics[width=\linewidth]{figures/fig7_en_avsr.png}
-  \caption{英文端到端 AVSR 7 条件 WER 对比（左）与配对 $\Delta\text{WER}$ 95\% Bootstrap 置信区间（右）。}
+  \caption{英文端到端 AVSR 7 条件 WER 对比与显著性检验。(a) 纯音频 Whisper（灰柱）与音视频 Whisper-Flamingo（绿柱）在 7 组配对条件下的微平均 WER 对比；(b) 基于 5,000 次配对 Bootstrap 重采样的差值 $\Delta\mathrm{WER} = \mathrm{AV} - \mathrm{Audio}$ 95\% 置信区间森林图及受扰退化汇总。}
   \label{fig:en_avsr}
 \end{figure}
 
-\begin{itemize}
-  \item \textbf{同步唇读在强人声干扰下收益显著：}在 0 dB MuAViC Babble 下，音视频融合将 WER 由 16.40\% 降至 10.49\%（降低 5.91 个百分点，50 条变优、9 条变劣，方向与原论文 En-X Small 报告的 17.3\% 降至 10.7\% 一致）；在 0 dB MUSAN 底噪下亦取得 2.60 个百分点的显著下降。例如对于测试句“you would be issuing orders from above”，0 dB Babble 下纯音频 7 词全错，同步音视频将错误降至 2 词。
-  \item \textbf{视觉失真迅速吞噬收益并引发跨模态干扰：}在 0 dB Babble 下，+0.52 s 音画延迟即造成 +3.31 个百分点退化（抹去过半视觉收益），全黑嘴部遮挡使平均 WER 升至 16.48\%（退化 +5.99 个百分点，完全归零）。更为关键的是，在参考句“then they had to bring them in”上，纯音频在 0 dB Babble 下始终保持 0 词错，但施加延迟或全黑遮挡后，缺乏显式同步与遮挡门控的音视频模型反而出现 4 处错词（误识别为“then they had the green limit”）。这一跨任务对照有力呼应了中文主线的结论：无论是说话人归属还是内容识别，隐式特征融合在视觉受损时都存在负迁移风险，显式门控回退机制具有普遍的方法论价值。
-\end{itemize}
-
-\FloatBarrier
-\section{关键问题剖析、改进方向与总结}
-
-\subsection{方法探索中的关键问题与演进}
-在系统搭建与对照验证过程中，以下三类核心方法学问题直接推动了方案的迭代与深化：
+结合表~\ref{tab:en_avsr} 与图~\ref{fig:en_avsr}(a)、(b)，可以观察到以下鲜明规律：
 \begin{enumerate}
-  \item \textbf{非说话空镜伪影与独立同步参考的演进：}早期构建受控双人基准时，采用 15 帧往复循环构造听众静止画面，结果微弱口型变化形成约 0.89 Hz 的周期性伪影，导致活跃说话人模型在静默时段输出反向高分；同时，若在同步检测中混入音频切分边界，转场延迟会将滞后估计整体拉偏约 0.20 s。通过改用结合局部能量与嘴部帧差筛选的单帧闭口静止画面，并将同步自检收敛为纯粹基于语音包络与嘴部像素帧差的 0.3--4.0 Hz 调制带互相关，正负延迟估计误差稳定收敛至 0.05--0.08 s 以内。
-  \item \textbf{硬置信音频区间与动态权重保守性的权衡：}开发集冻结实验表明，为防止受扰退化而选定的保守参数组合在面对高置信错误音频区间时受限于 $w_{\max}\cdot u_{\mathrm{base}}<0.50$ 的翻盘阈值。事后消融与帕累托权衡分析清晰地将问题定位到“音频切分区间未按信噪比进行软校准”，而非门控结构本身，从而指明了后续引入声噪估计或后验熵校准音频置信度的明确改进路径。
-  \item \textbf{单簇坍缩暴露的评测盲区：}网播短片实验表明，当纯音频聚类坍缩为单一说话人簇时，排列不变的 cpCER 无法反映字幕身份整体贴反的灾难性体验。将禁止排列的固定身份字幕贴对率与 cpCER 联合评测，成为保障访谈字幕实用可靠性的必要准则。
+  \item \textbf{图~\ref{fig:en_avsr}(a) 柱状图对比（同步唇读增益随视觉失真逐级吞噬）：}在干净条件下两者 WER 几乎持平（1.18\% vs 1.10\%）；在 0~dB MUSAN 底噪（第 2 组）与声学竞争最剧烈的 0~dB MuAViC Babble 噪声（第 5 组）下，同步视觉将 WER 分别从 5.84\% 压低至 3.23\%（降低 2.60~pp）和从 16.40\% 压低至 10.49\%（降低 5.91~pp，50 条片段变优、仅 9 条变劣，变化方向与原论文 En-X Small 报告的 17.3\% 降至 10.7\% 一致）。例如在典型片段 \texttt{7ZymFMmpOa0/00007}（“you would be issuing orders from above”）上，0~dB Babble 下纯音频 7 词全错，同步音视频将其大幅挽回至仅错 2 词。然而在同一带噪音轨下，一旦画面施加 $+0.52\text{ s}$ 延迟或全黑遮挡（第 3、4、6、7 组绿柱），音视频 WER 呈阶梯式急剧回升：在 Babble 下 $+0.52\text{ s}$ 延迟令 WER 升至 13.80\%，全黑遮挡更使 WER 回弹至 16.48\%（不仅完全抹去 5.91~pp 视觉增益，均分甚至略逊于纯音频基线的 16.40\%）。
+  \item \textbf{图~\ref{fig:en_avsr}(b) 配对差值森林图（统计显著性反转与跨模态幻觉风险）：}在森林图中，凡 95\% Bootstrap 置信区间完整落于零虚线左侧（绿色误差棒）均表示具有统计显著性的增益，如 MUSAN 同步（$[-4.36, -1.04]\text{ pp}$）与 Babble 同步（$[-8.35, -3.66]\text{ pp}$）；而在两档全黑遮挡条件（蓝色误差棒）下，区间均跨越零线（$[-1.09, +0.48]\text{ pp}$ 与 $[-1.44, +1.70]\text{ pp}$），证明视觉收益在统计学上彻底消失。左下角汇总框进一步指出，相对各自同步 AV 基线，MUSAN 遮挡、Babble 延迟与 Babble 遮挡均造成了高度显著的视觉退化（分别恶化 $+2.29\text{ pp}$、$+3.31\text{ pp}$ 与 $+5.99\text{ pp}$）。更值得警惕的是在片段 \texttt{PYHd7rpOTe8/00003}（“then they had to bring them in”）上的错误行为：纯音频在 0~dB Babble 下始终保持 0 词错，而缺乏显式外部同步与遮挡门控的 Whisper-Flamingo 在画面延迟或全黑遮挡后反而产生跨模态幻觉，将后半句误识别为“then they had the green limit”（引入 4 处错误）。这一跨任务、跨语言的实验从反面印证了中文主线的核心方法论结论：\textbf{无论是说话人归属还是语音内容识别，只要模型内部融合缺乏对同步性与可见度的显式约束，视觉失真都会对原本准确的纯音频预测造成负迁移，显式门控与确定性回退机制具有普遍的工程与学术价值。}
 \end{enumerate}
 
-\subsection{现存局限、改进方向与个人收获}
-当前系统仍有三方面明确局限可供后续拓展：第一，面向单机位双人对话设计，推广至多人动态切镜场景需要引入跨镜头人脸重识别与在线自适应身份绑定；第二，单路混音转写在双人同时抢话重叠时段仅能输出单一文本序列，后续可结合语音分离或目标说话人提取实现双轨同步转写；第三，从附录的计算效率剖面可见，人脸检测环节（S3FD）占据批量多条件提取总耗时的 72.0\%，远高于语音模型本身，将其替换为轻量实时人脸检测器是面向实时字幕部署的首要加速方向。
+% ============================================================
+\section{计算资源概况、现存局限与课程实践收获}
+% ============================================================
 
-回顾完整大作业实践，最大的收获在于形成了“以语音问题为中心、用受控变量求证边界”的系统研究习惯：多模态融合的价值不在于无条件叠加视觉特征，而在于准确刻画视觉何时有效、何时失效，并以可解释的门控机制守住纯音频底线；同时，严格区分开发集冻结主结果与事后机理诊断，使系统优势与局限都能以可复核的定量证据呈现。
+\subsection{工具、模型与计算资源效率分析}
 
-\vspace{0.3em}
-\begin{thebibliography}{9}
-  \footnotesize
-  \setlength{\itemsep}{0.12em}
-  \bibitem{misp2025} MISP Challenge Organizers. Multimodal Information Based Speech Processing (MISP) 2025 Challenge: Audio-Visual Speaker Diarization and Recognition. \url{https://mispchallenge.github.io/mispchallenge2025/task3_instructions.html}, 2025.
-  \bibitem{qwen3asr} Qwen Team. Qwen3-ASR-0.6B and Qwen3-ForcedAligner-0.6B Models. Hugging Face Hub, 2026.
-  \bibitem{pyannote} H.~Bredin et al. pyannote.audio: Speaker Diarization Community-1 Pipeline. Hugging Face Hub, 2025.
-  \bibitem{lrasd} J.~Liao, H.~Duan, K.~Feng, W.~Zhao, Y.~Yang, and L.~Chen. A Light Weight Model for Active Speaker Detection (LR-ASD). In \textit{Proc.\ CVPR}, 2023.
-  \bibitem{avhubert} B.~Shi, W.-N.~Hsu, K.~Lakhotia, and A.~Mohamed. Learning Audio-Visual Speech Representation by Masked Multimodal Cluster Prediction (AV-HuBERT). In \textit{Proc.\ ICLR}, 2022.
-  \bibitem{whisperflamingo} A.~Rouditchenko, Y.~Gong, S.~Thomas, L.~Karlinsky, H.~Kuehne, R.~Feris, and J.~Glass. Whisper-Flamingo: Integrating Visual Features into Whisper for Audio-Visual Speech Recognition and Translation. In \textit{Proc.\ Interspeech}, arXiv:2406.10082, 2024.
-  \bibitem{chineselips} BAAI. Chinese-LiPS and EmotionTalk Open Audio-Visual Chinese Speech Datasets. Hugging Face Hub, 2024--2025.
-  \bibitem{gptlive} OpenAI. Continuous Voice Interaction with GPT-Live. \url{https://openai.com/index/continuous-voice-interaction-with-gpt-live/}, 2025.
-  \bibitem{geminilive} Google DeepMind. Gemini Live API Documentation. \url{https://aistudio.google.com/docs/live-api}, 2026.
-\end{thebibliography}
+按照大作业报告对工具、模型与计算资源的要求，本系统采用“本地消费级显卡开发、最小链路测试与轻量离线评估 + 云端显卡多条件批量特征提取与英文扩展评测”的混合算力配置。本地环境为 WSL2 Ubuntu~22.04（12 核 Intel Core Ultra 7 255HX CPU，13~GiB 内存）配 NVIDIA RTX 5060 Laptop GPU（8~GiB 显存）；云端批量环境为 Google Colab NVIDIA L4 GPU（24~GiB 显存，累计消耗约 7.7~CU）。各阶段核心模型、版本与实测效率/显存开销如表~\ref{tab:env} 所示：
 
-\clearpage
-\section*{附录：实验运行环境、核心模型与计算效率概况}
-
-本项目采用“本地消费级显卡开发与单视频推理 + 云端显卡批量多条件特征提取与英文扩展评测”的协同算力配置。本地环境为 Linux（WSL2 Ubuntu 22.04，12 核 CPU，13 GiB 内存）配 NVIDIA RTX 5060 Laptop GPU（8 GiB 显存）；批量实验环境为云端 NVIDIA L4 GPU（24 GiB 显存）。所有中文主线模型采用串行加载与显存回收策略，核心模型与实测资源效率概况见表~\ref{tab:env}。
-
-\begin{table}[!htbp]
+\begin{table}[t]
   \centering
-  \caption{核心开源模型与典型计算资源开销概况}
+  \caption{项目所用核心开源模型、运行硬件及实测计算效率与资源概况}
   \label{tab:env}
   \footnotesize
-  \setlength{\tabcolsep}{4pt}
-  \begin{tabularx}{\linewidth}{@{}L{2.8cm}L{3.5cm}L{2.2cm}Y@{}}
+  \setlength{\tabcolsep}{3.5pt}
+  \begin{tabularx}{\linewidth}{@{}L{2.7cm}L{3.55cm}L{2.25cm}Y@{}}
     \toprule
-    实验任务 & 核心开源模型 & 运行硬件 & 实测效率与资源概况 \\
+    实验环节 & 核心开源工具与模型 & 运行硬件 & 实测耗时、实时率与显存/内存开销 \\
     \midrule
-    中文单视频端到端推理 & Qwen3-ASR 0.6B、ForcedAligner 0.6B、pyannote Community-1、S3FD + LR-ASD & 本地 RTX 5060 (8 GiB) & 86.8 s 真实访谈推理耗时 88.5 s（RTF $\approx 1.02$）；22.4 s 短片耗时 32.7 s（RTF $\approx 1.46$）；串行峰值显存 4.27 GiB，可在本机稳定运行 \\
-    中文多条件批量特征提取 & 同上（7 段视频、26 路音频、40 路视频与 73 组视觉打分） & 云端 NVIDIA L4 (24 GiB) & 总计耗时 4,370.4 s（峰值显存 2.74 GiB）；模块耗时占比中人脸检测 S3FD 占 72.0\%、语音三模块合占 18.3\%、LR-ASD 打分占 9.7\% \\
-    离线融合调参与消融评测 & 独立同步自检、三策略归属与帕累托扫描 & 本地 CPU & 基于解耦特征缓存运行，全量测试、消融与出图均在数秒内完成 \\
-    英文 AVSR 7 条件对照 & Whisper En-X Small、Whisper-Flamingo En-X Small、AV-HuBERT Large & 云端 NVIDIA L4 (24 GiB) & 160 条配对片段（总语音 380.8 s）单轮音频/音视频推理峰值显存分别为 1.02 GiB 与 2.50 GiB \\
+    中文单视频端到端最小链路（MVP） & Qwen3-ASR 0.6B、ForcedAligner 0.6B、pyannote Community-1、S3FD + LR-ASD & 本地 RTX 5060 (8 GiB VRAM) & 22.4 s 样片耗时 32.7 s（RTF $\approx 1.46$）；86.8 s 真实访谈 \texttt{demo\_et\_01} 耗时 88.5 s（RTF $\approx 1.02$）；串行峰值显存 4,271 MiB（4.17 GiB），峰值 RSS 4.35 GiB \\
+    中文多条件批量特征提取 & 同上（7 段视频、26 路音频、40 路视频追踪与 73 组 LR-ASD 打分） & 云端 NVIDIA L4 (24 GiB VRAM) & 总耗时 4,370.4 s（约 72.8 min），峰值 RSS 5,414 MiB，峰值显存 2,735 MiB（ForcedAligner）；耗时占比中人脸检测 S3FD 占 \textbf{72.0\%}（3,146.6 s）、语音三模块合占 18.3\%、LR-ASD 占 9.7\% \\
+    离线同步自检、调参消融与制图 & 独立嘴部互相关同步器、动态门控与帕累托扫描 & 本地 CPU & 基于解耦特征缓存运行，全量 73 组评测、消融、核验与 8 张图表生成均在数秒内完成 \\
+    英文 AVSR 7 条件配对对照 & Whisper En-X Small、Whisper-Flamingo En-X Small、AV-HuBERT Large & 云端 NVIDIA L4 (24 GiB VRAM) & 160 条配对片段（总语音 380.8 s）单轮音频与音视频推理峰值显存分别为 1,018 MiB 与 2,502 MiB，峰值 RSS 6,701 MiB \\
     \bottomrule
   \end{tabularx}
 \end{table}
+
+从表~\ref{tab:env} 可以提炼出清晰的工程部署瓶颈：在单视频推理与多条件批量提取中，视觉前端的人脸逐帧检测与裁剪（S3FD）分别占据总推理时间的 38.5\%--47.6\% 与批量提取总耗时的 \textbf{72.0\%}，其开销远超语音识别、字级对齐与说话人日志三个语音模型之和（18.3\%）。因此，面向实时访谈字幕生产部署时，将 S3FD 替换为轻量实时人脸检测器是首要的系统加速方向。
+
+\subsection{现存局限与后续改进方向}
+
+综合上述全流程实验与定量剖析，当前系统仍存在四方面明确局限可供后续深入优化：
+\begin{enumerate}
+  \item \textbf{音频切分硬置信度的噪声感知软校准：}如消融与案例 3 所示，\texttt{pyannote} 互斥区间在低信噪比下对错误归属仍常输出接近 1.0 的硬分数，与 $u_{\mathrm{base}}=0.70$ 叠加将翻盘权重压低到 0.49 以下。后续可引入短时信噪比估计或声纹嵌入后验熵对音频区间做软置信度校准，在保留抗失同步 0.00~pp 退化安全边界的前提下释放接近 $+2.6\text{--}{+}3.9\text{ pp}$ 的纠偏增益。
+  \item \textbf{多人动态切镜与在线身份重识别：}当前架构面向固定机位双人同框场景，通过画面水平位置绑定左右人物 A/B；若推广至多机位切镜、多人座谈或人物位置交换场景，需要引入跨镜头人脸重识别（Face Re-ID）与声纹—人脸动态注册绑定机制。
+  \item \textbf{双人重叠语音的双轨同步转写：}单路混音转写在两位说话人同时抢话重叠期间仅能输出一套混合文本，因而只能作单独诊断统计。后续若在重叠检测窗内串联目标说话人语音分离（Target Speaker Extraction），即可实现真正的双轨独立归属转写。
+  \item \textbf{视觉前端轻量化加速：}将占据 72.0\% 批量耗时的 S3FD 替换为现代轻量人脸检测器并配合关键帧追踪插值，可将端到端推理实时率从 $\mathrm{RTF}\approx 1.02$ 进一步压低至亚实时水平。
+\end{enumerate}
+
+\subsection{搭建感悟与个人收获}
+
+回顾整个智能语音处理期末大作业的完整实践过程，最大的收获超越了单个开源模型的调包运行，在于真正体会到“从实际语音问题出发、以受控实证探索边界、用系统修改解决真问题”的工程研究闭环：
+\begin{itemize}
+  \item \textbf{多模态融合的价值边界比“强行提点”更重要：}最初探索时往往期望引入视觉线索能无条件提升准确率，但在真实联调与对照中我们发现，未受约束的固定融合在失同步、遮挡甚至真实数据集自身的原生偏差下都会比纯音频更差。只有准确刻画辅助模态何时有效、何时失效，并用可解释的门控机制守住纯音频底线，系统才具备实际可用性。
+  \item \textbf{细节决定实验可信度：}无论是上游 \texttt{Columbia\_test.py} 的帧/秒单位错配、合成空镜 15 帧循环制造的 0.89~Hz 假嘴动伪影，还是 \texttt{EmotionTalk} 样本自身存在的 $-1.08\text{ s}$ 原生延迟与 \texttt{TalkVid} 单簇坍缩暴露的 cpCER 盲区，都是在细查日志、反常分数和可视化诊断中发现的。建立“同源复核 + 开发集冻结 + 事后消融透明披露局限”的规范，让系统的每一项结论都经得起溯源与复核。
+\end{itemize}
+
+\FloatBarrier
+\begin{thebibliography}{12}
+  \footnotesize
+  \setlength{\itemsep}{0.08em}
+  \bibitem{misp2025} MISP Challenge Organizers. Multimodal Information Based Speech Processing (MISP) 2025 Challenge: Audio-Visual Speaker Diarization and Recognition. \url{https://mispchallenge.github.io/mispchallenge2025/task3_instructions.html}, 2025.
+  \bibitem{qwen3asr} Qwen Team. Qwen3-ASR-0.6B and Qwen3-ForcedAligner-0.6B Models. Hugging Face Hub, 2026.
+  \bibitem{pyannote} H.~Bredin et al. pyannote.audio: Speaker Diarization Community-1 Pipeline. Hugging Face Hub, 2025.
+  \bibitem{lrasd} J.~Liao, H.~Duan, K.~Feng, W.~Zhao, Y.~Yang, L.~Chen, and Y.~Chen. LR-ASD: Lightweight and Robust Network for Active Speaker Detection. \textit{International Journal of Computer Vision (IJCV)}, 2025 (extended from CVPR 2023).
+  \bibitem{avhubert} B.~Shi, W.-N.~Hsu, K.~Lakhotia, and A.~Mohamed. Learning Audio-Visual Speech Representation by Masked Multimodal Cluster Prediction (AV-HuBERT). In \textit{Proc.\ ICLR}, 2022.
+  \bibitem{whisperflamingo} A.~Rouditchenko, Y.~Gong, S.~Thomas, L.~Karlinsky, H.~Kuehne, R.~Feris, and J.~Glass. Whisper-Flamingo: Integrating Visual Features into Whisper for Audio-Visual Speech Recognition and Translation. In \textit{Proc.\ Interspeech}, arXiv:2406.10082, 2024.
+  \bibitem{chineselips} BAAI. Chinese-LiPS: A Large-Scale Mandarin Audio-Visual Lip-Reading and Speech Dataset. Hugging Face Hub (\texttt{BAAI/Chinese-LiPS}), 2024.
+  \bibitem{emotiontalk} BAAI. EmotionTalk: An Interactive Multimodal Chinese Emotional Dialogue Dataset. Hugging Face Hub (\texttt{BAAI/Emotiontalk}), 2025.
+  \bibitem{talkvid} FreedomIntelligence. TalkVid: A Large-Scale Diversified Dataset for Audio-Driven Talking Head Synthesis. Hugging Face Hub (\texttt{FreedomIntelligence/}\allowbreak\texttt{TalkVid}), 2025.
+  \bibitem{musan} D.~Snyder, G.~Chen, and D.~Povey. MUSAN: A Music, Speech, and Noise Corpus. arXiv:1510.08484, 2015.
+  \bibitem{gptlive} OpenAI. Continuous Voice Interaction with GPT-Live. \url{https://openai.com/index/continuous-voice-interaction-with-gpt-live/}, 2025.
+  \bibitem{geminilive} Google DeepMind. Gemini Live API Documentation. \url{https://aistudio.google.com/docs/live-api}, 2026.
+\end{thebibliography}
 
 \end{document}
