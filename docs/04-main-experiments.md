@@ -120,3 +120,33 @@ L4 提取总计用时 `4,370.42 s`（约 `72.8 min`），进程峰值 RSS `5,414
 | 2026-12-04 | Colab L4 环境校验报 `ValueError: Key backend: 'module://matplotlib_inline.backend_inline' is not a valid value for backend` | Colab Jupyter 内核向子进程注入了 `MPLBACKEND=module://matplotlib_inline.backend_inline`，而新建的 Python 3.11 独立 venv 未装 `matplotlib_inline` | 在 `bootstrap_vm.sh` 与 `Popen` 子进程环境变量中显式强制 `export MPLBACKEND=Agg`，立即通过全栈导入与 CUDA 校验 | 确保所有 Colab headless 脚本不被内核环境污染 |
 | 2026-12-04 | 长时间同步 `colab exec` 在上传或安装期偶发静默断连，导致挂起等待 210–630 s | Colab 代理长连接 WebSocket 空闲/大包传输后偶发半开断开 | 将环境安装与 Demo 渲染全部改为 `start_new_session=True` 后台分离执行 + 15–45 s 短轮询探针（`exec_timeout=25s`），并加 `colab sessions` 抢占重检，全程零人工干预跑通 | 显著缩短异常恢复窗口、节省 CU 消耗 |
 | 2026-12-04 | 特征提取完成约 20 分钟后原 L4 会话 `stage04` 被 Colab 空闲回收，无法继续在其上渲染 Demo | `--keep-session` 保留期间未持续发送保活包导致服务端回收空闲 GPU 实例 | 另启超低费率 Colab CPU 实例 `stage04-demo`（仅消耗 `0.01 CU`）并仅上传 54 MiB 所需素材，完成 3 条对比 Demo 视频渲染回传并彻底释放（`0` 活跃会话） | 零本机高负载完成展示素材制备 |
+
+## 补充实验 P0：动态融合机制消融与 Safety–Gain 敏感性诊断（事后分析）
+
+> **方法学声明**：主实验冻结参数仍严格以 `dev` 上选定的 [configs/fusion_v1.yaml](file:///home/liudc/Lesson_Project/voice_final/configs/fusion_v1.yaml) 为准；本节基于已有 Stage 03/04 离线缓存开展**纯 CPU 事后机制诊断**（0 CU，未修改任何冻结配置或主结果），用于定量验证各门控模块贡献并解释为何主表中 `dynamic_fusion` 比 `fixed_fusion` 更保守。
+
+- **复现命令**：`.venv/bin/python scripts/run_stage04_ablation.py`
+- **结果路径**：[ablation_summary.json](file:///home/liudc/Lesson_Project/voice_final/outputs/stage04_ablation/ablation_summary.json)、[ablation_table.csv](file:///home/liudc/Lesson_Project/voice_final/outputs/stage04_ablation/ablation_table.csv)、[pareto_sweep.json](file:///home/liudc/Lesson_Project/voice_final/outputs/stage04_ablation/pareto_sweep.json)、[fig5_ablation_and_pareto.png](file:///home/liudc/Lesson_Project/voice_final/outputs/stage04_ablation/fig5_ablation_and_pareto.png)
+- **一致性校验**：`pure_audio`、`fixed_fusion` 与 `dynamic_full_v1` 对照 `stage04_summary_tables.json` 抽检 255 项指标，`max_abs_diff = 0.0`（完全一致）。
+
+### 1. 门控组件消融对比（micro cpCER / Δ vs 纯音频）
+
+| 策略 / 消融变体 | `test` 带噪同步 (n=9) | `test` `5dB+0.5s` (n=3) | `test` 全集 (n=39) | `EmotionTalk` 带噪同步 (n=6) | `EmotionTalk` `0dB` (n=2) | `EmotionTalk` 全集 (n=20) |
+| --- | --- | --- | --- | --- | --- | --- |
+| `pure_audio`（基线） | `0.2047` (`+0.0000`) | `0.1510` (`+0.0000`) | `0.1376` (`+0.0000`) | `0.1549` (`+0.0000`) | `0.2224` (`+0.0000`) | `0.1212` (`+0.0000`) |
+| `fixed_fusion` (`w=0.55`) | `0.1848` (`-0.0199`) | `0.1611` (`+0.0101` 退化) | `0.1213` (`-0.0163`) | `0.1570` (`+0.0020` 退化) | `0.2347` (`+0.0123` 退化) | `0.1222` (`+0.0011` 退化) |
+| **`dynamic_full_v1`（冻结完整）** | `0.2011` (`-0.0036`) | **`0.1510` (`+0.0000`)** | `0.1348` (`-0.0028`) | **`0.1508` (`-0.0041`)** | **`0.2163` (`-0.0061`)** | **`0.1187` (`-0.0025`)** |
+| `ablation_no_sync`（去同步门控） | `0.1921` (`-0.0126`) | `0.1611` (`+0.0101` 退化) | `0.1295` (`-0.0081`) | `0.1570` (`+0.0020` 退化) | `0.2347` (`+0.0123` 退化) | `0.1216` (`+0.0005` 退化) |
+| `ablation_no_vis`（去可见度门控） | `0.2011` (`-0.0036`) | `0.1510` (`+0.0000`) | `0.1348` (`-0.0028`) | `0.1508` (`-0.0041`) | `0.2163` (`-0.0061`) | `0.1187` (`-0.0025`) |
+| `ablation_no_audio_unc`（`u_base=1.0`） | **`0.1661` (`-0.0386`)** | **`0.1510` (`+0.0000`)** | **`0.1193` (`-0.0183`)** | **`0.1508` (`-0.0041`)** | **`0.2163` (`-0.0061`)** | `0.1221` (`+0.0009`*) |
+
+> \*注：`ablation_no_audio_unc` 在 `EmotionTalk` 全集的 `+0.0009` 来自 `all_offsets`（`+0.0112`），即原生滞后 `-1.08 s` 的 `et_real_02` 在人工施加 `+1.0 s` 延迟后二者相互抵消使 `sync_confidence` 恢复接近 1.0。
+
+- **纯遮挡区间精细诊断**：在 `test + EmotionTalk` 所有人工遮挡变体中抽出真正处于遮挡窗口内的 `49` 个单说话人评测单元（`499` 字；另 `dev` 有 `17` 单元）：`dynamic_full_v1` 将 **`47/49`**（`95.9%`，`dev` 为 `17/17`）明确门控为 `face_occluded_or_missing`，平均视觉权重压低至 **`0.0013`**（`test` `0.0001`、`dev` `0.0000`）；去掉可见度门控后（`ablation_no_vis`），遮挡门控次数归零（`0/49`），区间 `mean w_av` 在 `test + EmotionTalk` 跳升 **100×** 至 `0.1306`（`test` `0.2238`、`dev` `0.2789`）。而在整表上 `ablation_no_vis` 指标恰好与 `dynamic_full_v1` 持平，原因正如主线分析所述：`test_02` 的纯音频错误集中于右脸 `B` 发言，而 `occlude_A` 仅遮挡左脸 `A`。
+- **`sync_confidence` 是核心抗失同步护栏**：一旦去掉 `sync_confidence`（`ablation_no_sync`），`test 5dB+0.5s`（`0.1510 -> 0.1611`）、`EmotionTalk 0 dB`（`0.2163 -> 0.2347`）及 `dev` 视频受扰组（`0.0806 -> 0.0849`）全部重新退化至与 `fixed_fusion` 相同或接近水平。
+
+### 2. Safety–Gain 帕累托权衡曲线（`w ∈ [0.0, 0.9]` 敏感性扫描）
+
+在 `test + EmotionTalk` 联合诊断下（详见 [fig5_ablation_and_pareto.png](file:///home/liudc/Lesson_Project/voice_final/outputs/stage04_ablation/fig5_ablation_and_pareto.png) 右图）：
+1. **固定融合存在“高权重悬崖”**：`w_fixed=0.55` 时同步带噪平均降错 `+1.21 pp`，但 `et_real_02:snr_0db` 已产生 `+3.98 pp` 退化；一旦提高至 `w_fixed ∈ {0.70, 0.80, 0.90}`，最坏单条件退化骤增至 **`+28.67 / +40.46 / +49.15 pp`**（遮挡与原生失同步下全面崩盘）。
+2. **揭示主表保守性的精确数学阈值**：冻结配置 `dynamic_v1 (w_max=0.70, u_base=0.70)` 处于**绝对零退化安全点**（最坏单条件退化 **`0.00 pp`**，联合同步收益 `+0.38 pp`），代价是高置信错误上的有效权重上限 `w_max × u_base = 0.49 < 0.50`。当去掉 `u_base` 折扣（`u_base=1.0`，保留双门控 `vis × sync`）并取 `w_max = 0.60` 时，联合同步收益立即跃升至 **`+2.64 pp`**（其中 `test` 带噪同步收益 **`+3.86 pp`**，优于 `fixed_fusion w=0.55` 的 `+1.99 pp`），且 `test 5dB+0.5s`、`EmotionTalk combo_stress` 与 `et_real_02 snr_0db` 退化均为 **`0.00 pp`**，全集最坏组均退化仅 `+0.36 pp`（单条件 `+1.99 pp`）。这定量证实了 Stage 04 误差归因的判断：当前短板来自 `u_base` 与未校准的 `pyannote` 硬 `1.0` 区间叠加压低了翻盘上限，而非动态门控机制失效。

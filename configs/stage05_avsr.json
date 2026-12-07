@@ -1,0 +1,16 @@
+{
+  "test_clips": 160,
+  "seed": 3407,
+  "snr_db": 0,
+  "video_delay_frames": 13,
+  "video_fps": 25,
+  "noise_files": [
+    "noise-free-sound-0086.wav",
+    "noise-free-sound-0232.wav",
+    "noise-free-sound-0248.wav"
+  ],
+  "model_type": "small",
+  "audio_checkpoint": "whisper_en-x_small.pt",
+  "av_checkpoint": "whisper-flamingo_en-x_small.pt",
+  "avhubert_checkpoint": "large_noise_pt_noise_ft_433h_only_weights.pt"
+}
