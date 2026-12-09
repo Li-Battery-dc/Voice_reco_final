@@ -1,59 +1,82 @@
 \relax 
 \providecommand\hyper@newdestlabel[2]{}
 \providecommand*\HyPL@Entry[1]{}
-\citation{misp2025}
-\citation{avhubert}
-\citation{whisperflamingo}
-\citation{gptlive}
-\citation{geminilive}
 \citation{qwen3asr}
 \citation{pyannote}
-\HyPL@Entry{0<</S/D>>}
-\@writefile{toc}{\contentsline {section}{\numberline {1}引言与背景定位}{1}{section.1}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {1.1}实际问题与研究内容}{1}{subsection.1.1}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {1.2}相关工作与技术范式定位}{1}{subsection.1.2}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {2}系统架构与动态门控融合方法}{1}{section.2}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {2.1}以语音为主线的系统架构}{1}{subsection.2.1}\protected@file@percent }
+\citation{misp2025}
 \citation{lrasd}
-\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces 以语音为主线的中文双人说话人归属转写与动态门控融合系统总体架构。}}{2}{figure.caption.1}\protected@file@percent }
+\citation{whisperflamingo}
+\citation{avhubert}
+\HyPL@Entry{0<</S/D>>}
+\@writefile{toc}{\contentsline {section}{\numberline {1}实际问题与技术路线}{1}{section.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.1}核心语音问题与研究目标}{1}{subsection.1.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.2}相关工作与技术路线选择}{1}{subsection.1.2}\protected@file@percent }
+\citation{gptlive}
+\citation{geminilive}
+\@writefile{toc}{\contentsline {section}{\numberline {2}基线系统架构与初步探索发现的问题}{2}{section.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.1}模块化归属转写基线架构}{2}{subsection.2.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.2}初步探索中暴露的三类核心问题}{2}{subsection.2.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces 以语音为主线的中文双人说话人归属转写系统总体架构。同源语音主线与可选的视觉辅助及独立同步自检支线相互解耦，后端通过动态门控自适应调节视觉融合权重，并在视觉缺失或失真时无损回退至纯音频基线。}}{3}{figure.caption.1}\protected@file@percent }
 \providecommand*\caption@xref[2]{\@setref\relax\@undefined{#1}}
-\newlabel{fig:arch}{{1}{2}{以语音为主线的中文双人说话人归属转写与动态门控融合系统总体架构。}{figure.caption.1}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {2.2}防泄漏身份校准、音频基线与视觉归一化}{2}{subsection.2.2}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {2.3}独立音画同步自检与动态门控机制}{2}{subsection.2.3}\protected@file@percent }
+\newlabel{fig:arch}{{1}{3}{以语音为主线的中文双人说话人归属转写系统总体架构。同源语音主线与可选的视觉辅助及独立同步自检支线相互解耦，后端通过动态门控自适应调节视觉融合权重，并在视觉缺失或失真时无损回退至纯音频基线。}{figure.caption.1}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {3}音视频说话人归属与动态门控融合方法}{3}{section.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.1}开场身份校准、纯音频基线与视觉分面归一化}{3}{subsection.3.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.2}独立音画同步自检与三因子动态门控}{4}{subsection.3.2}\protected@file@percent }
+\newlabel{eq:dyn_fusion}{{11}{4}{独立音画同步自检与三因子动态门控}{equation.11}{}}
 \citation{chineselips}
-\citation{chineselips}
-\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces 开发集同性别对话样本的动态门控时间线诊断图。独立嘴部运动互相关在人工偏移区间准确检出滞后峰，动态视觉权重 $w_{\mathrm  {av}}$ 在偏移与遮挡时段自动压低至 0 并回退至纯音频基线。}}{3}{figure.caption.2}\protected@file@percent }
-\newlabel{fig:timeline}{{2}{3}{开发集同性别对话样本的动态门控时间线诊断图。独立嘴部运动互相关在人工偏移区间准确检出滞后峰，动态视觉权重 $w_{\mathrm {av}}$ 在偏移与遮挡时段自动压低至 0 并回退至纯音频基线。}{figure.caption.2}{}}
-\@writefile{toc}{\contentsline {section}{\numberline {3}实验设计与评测协议}{3}{section.3}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {3.1}双层中文基准与英文对照数据集}{3}{subsection.3.1}\protected@file@percent }
-\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces 实验数据集划分、规模与用途概览}}{4}{table.caption.3}\protected@file@percent }
-\newlabel{tab:datasets}{{1}{4}{实验数据集划分、规模与用途概览}{table.caption.3}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {3.2}受控扰动与评测指标}{4}{subsection.3.2}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {4}中文双人归属转写实验与机理分析}{4}{section.4}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {4.1}受控噪声与音画扰动对照实验}{4}{subsection.4.1}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {4.2}真实双人对话与跨域泛化验证}{4}{subsection.4.2}\protected@file@percent }
-\@writefile{lot}{\contentsline {table}{\numberline {2}{\ignorespaces 冻结参数下三种融合策略在中文受控测试集与外部验证集上的微平均评测结果}}{5}{table.caption.4}\protected@file@percent }
-\newlabel{tab:zh_main}{{2}{5}{冻结参数下三种融合策略在中文受控测试集与外部验证集上的微平均评测结果}{table.caption.4}{}}
-\@writefile{lot}{\contentsline {table}{\numberline {3}{\ignorespaces 动态门控组件消融对比（微平均 cpCER 及相对纯音频基线的差值，单位：\% / pp）}}{5}{table.caption.7}\protected@file@percent }
-\newlabel{tab:ablation}{{3}{5}{动态门控组件消融对比（微平均 cpCER 及相对纯音频基线的差值，单位：\% / pp）}{table.caption.7}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {4.3}门控机制消融与安全性—收益权衡分析}{5}{subsection.4.3}\protected@file@percent }
-\newlabel{sec:ablation}{{4.3}{5}{门控机制消融与安全性—收益权衡分析}{subsection.4.3}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces Chinese-LiPS 受控测试集噪声扫描与音画扰动对照结果。}}{6}{figure.caption.5}\protected@file@percent }
-\newlabel{fig:zh_test}{{3}{6}{Chinese-LiPS 受控测试集噪声扫描与音画扰动对照结果。}{figure.caption.5}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {4.4}典型场景与三策略字幕可视化分析}{6}{subsection.4.4}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {5}英文端到端音视频语音识别对照实验}{6}{section.5}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {5.1}对照设置与 7 条件受控评测}{6}{subsection.5.1}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces EmotionTalk 真实双人对话集与 TalkVid 网播对话集的三策略 cpCER 对比。}}{7}{figure.caption.6}\protected@file@percent }
-\newlabel{fig:ext_val}{{4}{7}{EmotionTalk 真实双人对话集与 TalkVid 网播对话集的三策略 cpCER 对比。}{figure.caption.6}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces 动态门控组件消融（左）与测试集及真实对话联合安全性—收益帕累托权衡曲线（右，含 $0$--$7\text  { pp}$ 安全前沿局部放大）。}}{7}{figure.caption.8}\protected@file@percent }
-\newlabel{fig:pareto}{{5}{7}{动态门控组件消融（左）与测试集及真实对话联合安全性—收益帕累托权衡曲线（右，含 $0$--$7\text { pp}$ 安全前沿局部放大）。}{figure.caption.8}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {5.2}实验结果与跨任务方法论启示}{7}{subsection.5.2}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {6}{\ignorespaces 三类典型场景下的纯音频基线、固定权重融合与动态门控融合同屏字幕对照截图。}}{8}{figure.caption.9}\protected@file@percent }
-\newlabel{fig:demos}{{6}{8}{三类典型场景下的纯音频基线、固定权重融合与动态门控融合同屏字幕对照截图。}{figure.caption.9}{}}
-\@writefile{lot}{\contentsline {table}{\numberline {4}{\ignorespaces 英文纯音频 Whisper 与音视频 Whisper-Flamingo 在 160 条配对片段（1,268 词）上的 7 条件 WER 对照}}{8}{table.caption.10}\protected@file@percent }
-\newlabel{tab:en_avsr}{{4}{8}{英文纯音频 Whisper 与音视频 Whisper-Flamingo 在 160 条配对片段（1,268 词）上的 7 条件 WER 对照}{table.caption.10}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {7}{\ignorespaces 英文端到端 AVSR 7 条件 WER 对比（左）与配对 $\Delta \text  {WER}$ 95\% Bootstrap 置信区间（右）。}}{8}{figure.caption.11}\protected@file@percent }
-\newlabel{fig:en_avsr}{{7}{8}{英文端到端 AVSR 7 条件 WER 对比（左）与配对 $\Delta \text {WER}$ 95\% Bootstrap 置信区间（右）。}{figure.caption.11}{}}
+\citation{musan}
+\citation{emotiontalk}
+\citation{talkvid}
+\citation{whisperflamingo}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.3}开发集机制验证与超参数确定}{5}{subsection.3.3}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces 开发集各条件组下三种归属策略的均值对比}}{5}{table.caption.2}\protected@file@percent }
+\newlabel{tab:dev_summary}{{1}{5}{开发集各条件组下三种归属策略的均值对比}{table.caption.2}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {4}实验设计与评测指标}{5}{section.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.1}双层中文评测基准与英文对照数据}{5}{subsection.4.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces 开发集高声学混淆对话样本的全流程时域协同诊断图，依次对齐展示语音波形与开场校准分界、分面归一化后的双人视觉活跃度轨迹、不同扰动条件下的动态权重响应、三种策略的逐单元归属结果以及独立嘴部运动—语音包络互相关滞后曲线。}}{6}{figure.caption.3}\protected@file@percent }
+\newlabel{fig:timeline}{{2}{6}{开发集高声学混淆对话样本的全流程时域协同诊断图，依次对齐展示语音波形与开场校准分界、分面归一化后的双人视觉活跃度轨迹、不同扰动条件下的动态权重响应、三种策略的逐单元归属结果以及独立嘴部运动—语音包络互相关滞后曲线。}{figure.caption.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.2}受控音视频扰动构造}{6}{subsection.4.2}\protected@file@percent }
+\citation{misp2025}
+\@writefile{lot}{\contentsline {table}{\numberline {2}{\ignorespaces 实验数据集划分、规模与实验角色概览}}{7}{table.caption.4}\protected@file@percent }
+\newlabel{tab:datasets}{{2}{7}{实验数据集划分、规模与实验角色概览}{table.caption.4}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.3}评测指标与统计检验}{7}{subsection.4.3}\protected@file@percent }
+\newlabel{eq:cpcer}{{16}{7}{评测指标与统计检验}{equation.16}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {3}{\ignorespaces 三种归属策略在受控测试集与两类外部验证集上的微平均结果。cpCER 与字级固定身份贴对率均以百分数表示，部分受扰条件同时列出相对纯音频基线的 $\Delta \mathrm  {cpCER}$ 百分点变化。}}{8}{table.caption.5}\protected@file@percent }
+\newlabel{tab:zh_main}{{3}{8}{三种归属策略在受控测试集与两类外部验证集上的微平均结果。cpCER 与字级固定身份贴对率均以百分数表示，部分受扰条件同时列出相对纯音频基线的 $\Delta \mathrm {cpCER}$ 百分点变化。}{table.caption.5}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {5}中文双人归属转写实验与机理分析}{8}{section.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.1}受控测试集上的噪声与音画扰动对照}{8}{subsection.5.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.2}真实互动对话、开放网络视频与重叠语音分析}{8}{subsection.5.2}\protected@file@percent }
+\newlabel{sec:ext_val}{{5.2}{8}{真实互动对话、开放网络视频与重叠语音分析}{subsection.5.2}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces 受控测试集在背景噪声扫描与视频失真扰动下的三策略对照结果。}}{9}{figure.caption.6}\protected@file@percent }
+\newlabel{fig:zh_test}{{3}{9}{受控测试集在背景噪声扫描与视频失真扰动下的三策略对照结果。}{figure.caption.6}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces 两类外部真实视频数据集上的三策略微平均 cpCER 对比。(a) EmotionTalk 真实面对面双人对话在五类条件组下的表现；(b) TalkVid 开放网络对话短片在对应条件下的表现。}}{10}{figure.caption.7}\protected@file@percent }
+\newlabel{fig:ext_val}{{4}{10}{两类外部真实视频数据集上的三策略微平均 cpCER 对比。(a) EmotionTalk 真实面对面双人对话在五类条件组下的表现；(b) TalkVid 开放网络对话短片在对应条件下的表现。}{figure.caption.7}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {4}{\ignorespaces 动态门控组件消融实验结果。表中给出微平均 cpCER 百分数，括号内为相对纯音频基线的百分点变化 $\Delta \mathrm  {cpCER}$。}}{10}{table.caption.8}\protected@file@percent }
+\newlabel{tab:ablation}{{4}{10}{动态门控组件消融实验结果。表中给出微平均 cpCER 百分数，括号内为相对纯音频基线的百分点变化 $\Delta \mathrm {cpCER}$。}{table.caption.8}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.3}门控组件消融与安全性—收益权衡分析}{10}{subsection.5.3}\protected@file@percent }
+\newlabel{sec:ablation}{{5.3}{10}{门控组件消融与安全性—收益权衡分析}{subsection.5.3}{}}
+\newlabel{eq:hard_bound}{{19}{10}{门控组件消融与安全性—收益权衡分析}{equation.19}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces 动态门控组件消融与安全性—收益帕累托权衡分析。(a) 四类代表性条件组上六种策略变体的微平均 cpCER 对比；(b) 测试集与真实对话集联合条件下的最坏受扰退化量与同步带噪收益权衡曲线，内嵌 $0\text  {--}7$ 百分点安全前沿放大图。}}{11}{figure.caption.9}\protected@file@percent }
+\newlabel{fig:pareto}{{5}{11}{动态门控组件消融与安全性—收益帕累托权衡分析。(a) 四类代表性条件组上六种策略变体的微平均 cpCER 对比；(b) 测试集与真实对话集联合条件下的最坏受扰退化量与同步带噪收益权衡曲线，内嵌 $0\text {--}7$ 百分点安全前沿放大图。}{figure.caption.9}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {6}{\ignorespaces 三类典型语句单元的多模态归一化得分与归属决策拆解，依次对应强噪同步下的视觉纠偏、复合失同步下的动态回退以及高置信音频误判下的保守边界。}}{11}{figure.caption.10}\protected@file@percent }
+\newlabel{fig:case_studies}{{6}{11}{三类典型语句单元的多模态归一化得分与归属决策拆解，依次对应强噪同步下的视觉纠偏、复合失同步下的动态回退以及高置信音频误判下的保守边界。}{figure.caption.10}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.4}典型决策案例与字幕渲染效果}{11}{subsection.5.4}\protected@file@percent }
+\citation{whisperflamingo}
+\citation{avhubert}
+\@writefile{lof}{\contentsline {figure}{\numberline {7}{\ignorespaces 三种典型测试场景下纯音频基线、固定权重融合与动态门控融合的访谈字幕同屏渲染效果对比。顶部状态栏实时显示同步置信度、测算滞后与动态视觉权重。}}{12}{figure.caption.11}\protected@file@percent }
+\newlabel{fig:demos}{{7}{12}{三种典型测试场景下纯音频基线、固定权重融合与动态门控融合的访谈字幕同屏渲染效果对比。顶部状态栏实时显示同步置信度、测算滞后与动态视觉权重。}{figure.caption.11}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {6}拓展实验：英文端到端音视频语音识别对照}{12}{section.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {6.1}实验设置}{12}{subsection.6.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {6.2}结果分析与跨任务启示}{12}{subsection.6.2}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {5}{\ignorespaces 纯音频 Whisper 与音视频 Whisper-Flamingo 在 160 条英文配对片段上的 7 条件词错误率对比，括号内依次列出替换、插入与删除词数。}}{12}{table.caption.12}\protected@file@percent }
+\newlabel{tab:en_avsr}{{5}{12}{纯音频 Whisper 与音视频 Whisper-Flamingo 在 160 条英文配对片段上的 7 条件词错误率对比，括号内依次列出替换、插入与删除词数。}{table.caption.12}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {8}{\ignorespaces 英文端到端音视频语音识别 7 条件对比结果。(a) 纯音频 Whisper 与音视频 Whisper-Flamingo 的微平均词错误率对比；(b) 配对差值 $\Delta \mathrm  {WER} = \mathrm  {AV} - \mathrm  {Audio}$ 的 95\% Bootstrap 置信区间分布。}}{13}{figure.caption.13}\protected@file@percent }
+\newlabel{fig:en_avsr}{{8}{13}{英文端到端音视频语音识别 7 条件对比结果。(a) 纯音频 Whisper 与音视频 Whisper-Flamingo 的微平均词错误率对比；(b) 配对差值 $\Delta \mathrm {WER} = \mathrm {AV} - \mathrm {Audio}$ 的 95\% Bootstrap 置信区间分布。}{figure.caption.13}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {7}模型计算开销、方法局限与实践体会}{13}{section.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {7.1}模型组成与推理计算开销}{13}{subsection.7.1}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {6}{\ignorespaces 系统各功能模块的模型配置、输入模态与推理计算开销特征}}{13}{table.caption.14}\protected@file@percent }
+\newlabel{tab:env}{{6}{13}{系统各功能模块的模型配置、输入模态与推理计算开销特征}{table.caption.14}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {7.2}方法局限与改进方向}{13}{subsection.7.2}\protected@file@percent }
 \bibcite{misp2025}{1}
 \bibcite{qwen3asr}{2}
 \bibcite{pyannote}{3}
@@ -61,11 +84,10 @@
 \bibcite{avhubert}{5}
 \bibcite{whisperflamingo}{6}
 \bibcite{chineselips}{7}
-\bibcite{gptlive}{8}
-\bibcite{geminilive}{9}
-\@writefile{toc}{\contentsline {section}{\numberline {6}关键问题剖析、改进方向与总结}{9}{section.6}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {6.1}方法探索中的关键问题与演进}{9}{subsection.6.1}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {6.2}现存局限、改进方向与个人收获}{9}{subsection.6.2}\protected@file@percent }
-\@writefile{lot}{\contentsline {table}{\numberline {5}{\ignorespaces 核心开源模型与典型计算资源开销概况}}{10}{table.caption.14}\protected@file@percent }
-\newlabel{tab:env}{{5}{10}{核心开源模型与典型计算资源开销概况}{table.caption.14}{}}
-\gdef \@abspage@last{10}
+\bibcite{emotiontalk}{8}
+\bibcite{talkvid}{9}
+\bibcite{musan}{10}
+\bibcite{gptlive}{11}
+\bibcite{geminilive}{12}
+\@writefile{toc}{\contentsline {subsection}{\numberline {7.3}总结与实践体会}{14}{subsection.7.3}\protected@file@percent }
+\gdef \@abspage@last{14}
